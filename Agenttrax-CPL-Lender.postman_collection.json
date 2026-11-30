@@ -1,0 +1,660 @@
+{
+  "info": {
+    "_postman_id": "9147a875-41e1-4e89-b116-d064c1054892",
+    "name": "Agenttrax-CPL-Lender",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "_exporter_id": "48098548",
+    "_collection_link": "https://go.postman.co/collection/48098548-9147a875-41e1-4e89-b116-d064c1054892?source=collection_link"
+  },
+  "item": [
+    {
+      "name": "GetToken",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "\r",
+              "// Parse response\r",
+              "let response = pm.response.json();\r",
+              "\r",
+              "// Extract token\r",
+              "let token = response.jwtToken;\r",
+              "\r",
+              "// Save token as environment variable\r",
+              "pm.environment.set(\"userToken\", token);\r",
+              "\r",
+              "// Optional: log for verification\r",
+              "console.log(\"User Token saved:\", token)\r",
+              ""
+            ],
+            "type": "text/javascript",
+            "packages": {},
+            "requests": {}
+          }
+        }
+      ],
+      "protocolProfileBehavior": {
+        "disabledSystemHeaders": {
+          "accept": true
+        }
+      },
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json",
+            "type": "default"
+          },
+          {
+            "key": "X-ClientId",
+            "value": "4E6892F1-60E2-4D07-80AA-9A9CD76E04E7",
+            "type": "default"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"clientID\":\"4E6892F1-60E2-4D07-80AA-9A9CD76E04E7\",\"secretKey\":\"aa51af11-c17c-44f2-5d56-9916f950f403\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "https://authtruat.fnf.com/api/FnfAuthIdentityProvider/GetToken",
+          "protocol": "https",
+          "host": [
+            "authtruat",
+            "fnf",
+            "com"
+          ],
+          "path": [
+            "api",
+            "FnfAuthIdentityProvider",
+            "GetToken"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "UserToken",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.globals.set(\"atxToken\",pm.response.json().user_token)"
+            ],
+            "type": "text/javascript",
+            "packages": {},
+            "requests": {}
+          }
+        }
+      ],
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [],
+        "body": {
+          "mode": "raw",
+          "raw": "{\r\n    \"accessToken\": \"{{userToken}}\",\r\n    \"onBehalfOfUser\": \"divya.s5@fnf.com\"\r\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "https://la-agency-webapi-uat.fnf.com/o/oauth2/userToken",
+          "protocol": "https",
+          "host": [
+            "la-agency-webapi-uat",
+            "fnf",
+            "com"
+          ],
+          "path": [
+            "o",
+            "oauth2",
+            "userToken"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "GetStates",
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{atxToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "https://la-agency-webapi-uat.fnf.com/jacketTrax/titlepoint/v1.0/states",
+          "protocol": "https",
+          "host": [
+            "la-agency-webapi-uat",
+            "fnf",
+            "com"
+          ],
+          "path": [
+            "jacketTrax",
+            "titlepoint",
+            "v1.0",
+            "states"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "CPLAgents",
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{atxToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "GET",
+        "header": [
+          {
+            "key": "ApiKey",
+            "value": "4E6892F1-60E2-4D07-80AA-9A9CD76E04E7",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "https://la-agency-webapi-uat.fnf.com/o/oauth2/agents/CPL/OH",
+          "protocol": "https",
+          "host": [
+            "la-agency-webapi-uat",
+            "fnf",
+            "com"
+          ],
+          "path": [
+            "o",
+            "oauth2",
+            "agents",
+            "CPL",
+            "OH"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "AgentOptions",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "var jsonData=JSON.parse(pm.responseBody);\r",
+              "pm.globals.set(\"AuthToken\",jsonData);"
+            ],
+            "type": "text/javascript",
+            "packages": {},
+            "requests": {}
+          }
+        }
+      ],
+      "protocolProfileBehavior": {
+        "disabledSystemHeaders": {
+          "accept": true,
+          "connection": true,
+          "content-type": true
+        }
+      },
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{atxToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json",
+            "type": "default",
+            "disabled": true
+          },
+          {
+            "key": "ApiKey",
+            "value": "4E6892F1-60E2-4D07-80AA-9A9CD76E04E7",
+            "type": "default"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/xml;",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "https://la-agency-webapi-uat.fnf.com/jacketTrax/api/v2.0/agentOptions?state=OH",
+          "protocol": "https",
+          "host": [
+            "la-agency-webapi-uat",
+            "fnf",
+            "com"
+          ],
+          "path": [
+            "jacketTrax",
+            "api",
+            "v2.0",
+            "agentOptions"
+          ],
+          "query": [
+            {
+              "key": "state",
+              "value": "OH"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "GetHLALiability",
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{atxToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "GET",
+        "header": [
+          {
+            "key": "ApiKey",
+            "value": "4E6892F1-60E2-4D07-80AA-9A9CD76E04E7",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "https://la-agency-webapi-uat.fnf.com/jacketTrax/api/v2.0/hla/approvedLiability?agentNumber=4644.1.27.35&fileNumber=Samplecpllender",
+          "protocol": "https",
+          "host": [
+            "la-agency-webapi-uat",
+            "fnf",
+            "com"
+          ],
+          "path": [
+            "jacketTrax",
+            "api",
+            "v2.0",
+            "hla",
+            "approvedLiability"
+          ],
+          "query": [
+            {
+              "key": "agentNumber",
+              "value": "4644.1.27.35"
+            },
+            {
+              "key": "fileNumber",
+              "value": "Samplecpllender"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "GetCPLRequest",
+      "protocolProfileBehavior": {
+        "disabledSystemHeaders": {
+          "accept-encoding": true
+        }
+      },
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{userToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "ClientID",
+            "value": "4E6892F1-60E2-4D07-80AA-9A9CD76E04E7",
+            "type": "text"
+          },
+          {
+            "key": "SOAPAction",
+            "value": "GetCPLList",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "text/xml; charset=utf-8",
+            "type": "text"
+          },
+          {
+            "key": "Accept-Encoding",
+            "value": "gzip, deflate",
+            "type": "text"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\">\r\n    <s:Body>\r\n        <GetCPLListRequest xmlns=\"http://cpl.fnf.com/services/v3/cplmanagement/\">\r\n            <CLUP>141421.1.72.35</CLUP>\r\n            <OnBehalfOfUser>divya.s5@fnf.com</OnBehalfOfUser>\r\n            <OrderNumber>Samplecpllende2</OrderNumber>\r\n            <StateAbbreviation>OH</StateAbbreviation>\r\n            <UnderwriterShortName>CTIC</UnderwriterShortName>\r\n        </GetCPLListRequest>\r\n    </s:Body>\r\n</s:Envelope>",
+          "options": {
+            "raw": {
+              "language": "xml"
+            }
+          }
+        },
+        "url": {
+          "raw": "https://cpltrainfuture.fnf.com/v3/CPLManagement.svc",
+          "protocol": "https",
+          "host": [
+            "cpltrainfuture",
+            "fnf",
+            "com"
+          ],
+          "path": [
+            "v3",
+            "CPLManagement.svc"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "GetApprovedAttorneyAgents",
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{atxToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "GET",
+        "header": [
+          {
+            "key": "ApiKey",
+            "value": "4E6892F1-60E2-4D07-80AA-9A9CD76E04E7",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "https://la-agency-webapi-uat.fnf.com/o/oauth2/approvedAttorneyAgents/OH/27",
+          "protocol": "https",
+          "host": [
+            "la-agency-webapi-uat",
+            "fnf",
+            "com"
+          ],
+          "path": [
+            "o",
+            "oauth2",
+            "approvedAttorneyAgents",
+            "OH",
+            "27"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Get Settlement Agents",
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{atxToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "https://la-agency-webapi-uat.fnf.com/o/oauth2/SettlementAgents?agentNumber=4644.1.27.35",
+          "protocol": "https",
+          "host": [
+            "la-agency-webapi-uat",
+            "fnf",
+            "com"
+          ],
+          "path": [
+            "o",
+            "oauth2",
+            "SettlementAgents"
+          ],
+          "query": [
+            {
+              "key": "agentNumber",
+              "value": "4644.1.27.35"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "GetCPLMetaData",
+      "protocolProfileBehavior": {
+        "disabledSystemHeaders": {
+          "accept-encoding": true
+        }
+      },
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{userToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "ClientID",
+            "value": "4E6892F1-60E2-4D07-80AA-9A9CD76E04E7",
+            "type": "text"
+          },
+          {
+            "key": "SOAPAction",
+            "value": "GetCPLMetaData",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "text/xml; charset=utf-8",
+            "type": "text"
+          },
+          {
+            "key": "Accept-Encoding",
+            "value": "gzip, deflate",
+            "type": "text"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\">\r\n    <s:Body>\r\n        <GetCPLMetadataRequest xmlns=\"http://cpl.fnf.com/services/v3/cplmanagement/\">\r\n            <DocumentId i:nil=\"true\" xmlns:i=\"http://www.w3.org/2001/XMLSchema-instance\"/>\r\n            <FormName>Standard CPL_OH</FormName>\r\n            <OnBehalfOfUser>divya.s5@fnf.com</OnBehalfOfUser>\r\n            <RecipientTypes xmlns:a=\"http://schemas.datacontract.org/2004/07/FNF.CPL.ServiceModel.Data.Enums\" xmlns:i=\"http://www.w3.org/2001/XMLSchema-instance\">\r\n                <a:RecipientType>Lender</a:RecipientType>\r\n            </RecipientTypes>\r\n            <StateAbbreviation>OH</StateAbbreviation>\r\n        </GetCPLMetadataRequest>\r\n    </s:Body>\r\n</s:Envelope>",
+          "options": {
+            "raw": {
+              "language": "xml"
+            }
+          }
+        },
+        "url": {
+          "raw": "https://cpltrainfuture.fnf.com/v3/CPLManagement.svc",
+          "protocol": "https",
+          "host": [
+            "cpltrainfuture",
+            "fnf",
+            "com"
+          ],
+          "path": [
+            "v3",
+            "CPLManagement.svc"
+          ],
+          "query": [
+            {
+              "key": "",
+              "value": null,
+              "disabled": true
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "CreateCPL",
+      "protocolProfileBehavior": {
+        "disabledSystemHeaders": {
+          "accept-encoding": true
+        }
+      },
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{userToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "ClientID",
+            "value": "4E6892F1-60E2-4D07-80AA-9A9CD76E04E7",
+            "type": "text"
+          },
+          {
+            "key": "SOAPAction",
+            "value": "CreateCPL",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "text/xml; charset=utf-8",
+            "type": "text"
+          },
+          {
+            "key": "Accept-Encoding",
+            "value": "gzip, deflate",
+            "type": "text"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\">\r\n    <s:Body>\r\n        <GenerateCPLRequest xmlns=\"http://cpl.fnf.com/services/v3/cplmanagement/\">\r\n            <CPLInformation xmlns:a=\"http://schemas.datacontract.org/2004/07/FNF.CPL.ServiceModel.Data.V3\" xmlns:i=\"http://www.w3.org/2001/XMLSchema-instance\">\r\n                <a:ApprovedAttorneyCLUP i:nil=\"true\"/>\r\n                <a:CLUP>4644.1.27.35</a:CLUP>\r\n                <a:DBAsIndicator>false</a:DBAsIndicator>\r\n                <a:DocumentId i:nil=\"true\"/>\r\n                <a:FormName>Standard CPL_OH</a:FormName>\r\n                <a:LegalNameIndicator>true</a:LegalNameIndicator>\r\n                <a:OrderNumber>Samplecpllender</a:OrderNumber>\r\n                <a:RecipientTypes xmlns:b=\"http://schemas.datacontract.org/2004/07/FNF.CPL.ServiceModel.Data.Enums\">\r\n                    <b:RecipientType>Buyer</b:RecipientType>\r\n                </a:RecipientTypes>\r\n                <a:SecondaryInsuredCLUP i:nil=\"true\"/>\r\n                <a:StateAbbreviation>OH</a:StateAbbreviation>\r\n                <a:UnderwriterShortName>FNTIC</a:UnderwriterShortName>\r\n            </CPLInformation>\r\n            <FormFields xmlns:a=\"http://schemas.datacontract.org/2004/07/FNF.CPL.ServiceModel.Data.V3\" xmlns:i=\"http://www.w3.org/2001/XMLSchema-instance\">\r\n                <a:NameValue>\r\n                    <a:Name>[Date]</a:Name>\r\n                    <a:Value>5/4/2026</a:Value>\r\n                </a:NameValue>\r\n                <a:NameValue>\r\n                    <a:Name>[Underwriter]</a:Name>\r\n                    <a:Value>FNTIC</a:Value>\r\n                </a:NameValue>\r\n                <a:NameValue>\r\n                    <a:Name>[File Number]</a:Name>\r\n                    <a:Value>Samplecpllender</a:Value>\r\n                </a:NameValue>\r\n                <a:NameValue>\r\n                    <a:Name>[Commitment Number]</a:Name>\r\n                    <a:Value/>\r\n                </a:NameValue>\r\n                <a:NameValue>\r\n                    <a:Name>[Buyer/Borrower Name]</a:Name>\r\n                    <a:Value>Keeneh P Jiang</a:Value>\r\n                </a:NameValue>\r\n                <a:NameValue>\r\n                    <a:Name>[Buyer/Borrower Street Address]</a:Name>\r\n                    <a:Value>901 sunset drive 3 hillster</a:Value>\r\n                </a:NameValue>\r\n                <a:NameValue>\r\n                    <a:Name>[Buyer/Borrower Zip Code]</a:Name>\r\n                    <a:Value>95023</a:Value>\r\n                </a:NameValue>\r\n                <a:NameValue>\r\n                    <a:Name>[Buyer/Borrower City]</a:Name>\r\n                    <a:Value>c</a:Value>\r\n                </a:NameValue>\r\n                <a:NameValue>\r\n                    <a:Name>[Buyer/Borrower State]</a:Name>\r\n                    <a:Value>CA</a:Value>\r\n                </a:NameValue>\r\n                <a:NameValue>\r\n                    <a:Name>[Seller Name]</a:Name>\r\n                    <a:Value/>\r\n                </a:NameValue>\r\n                <a:NameValue>\r\n                    <a:Name>[Secondary Agent DBA Indicator]</a:Name>\r\n                    <a:Value>False</a:Value>\r\n                </a:NameValue>\r\n                <a:NameValue>\r\n                    <a:Name>[Secondary Agent Legal Name Indicator]</a:Name>\r\n                    <a:Value>True</a:Value>\r\n                </a:NameValue>\r\n                <a:NameValue>\r\n                    <a:Name>[Secondary Agent/Company City]</a:Name>\r\n                    <a:Value i:nil=\"true\"/>\r\n                </a:NameValue>\r\n                <a:NameValue>\r\n                    <a:Name>[Secondary Agent/Company Name]</a:Name>\r\n                    <a:Value i:nil=\"true\"/>\r\n                </a:NameValue>\r\n                <a:NameValue>\r\n                    <a:Name>[Secondary Agent/Company State]</a:Name>\r\n                    <a:Value i:nil=\"true\"/>\r\n                </a:NameValue>\r\n                <a:NameValue>\r\n                    <a:Name>[Secondary Agent/Company Street Address]</a:Name>\r\n                    <a:Value i:nil=\"true\"/>\r\n                </a:NameValue>\r\n                <a:NameValue>\r\n                    <a:Name>[Secondary Agent/Company Telephone]</a:Name>\r\n                    <a:Value i:nil=\"true\"/>\r\n                </a:NameValue>\r\n                <a:NameValue>\r\n                    <a:Name>[Secondary Agent/Company Zip Code]</a:Name>\r\n                    <a:Value i:nil=\"true\"/>\r\n                </a:NameValue>\r\n                <a:NameValue>\r\n                    <a:Name>[Secondary Doing Business As]</a:Name>\r\n                    <a:Value i:nil=\"true\"/>\r\n                </a:NameValue>\r\n                <a:NameValue>\r\n                    <a:Name>[Secondary Insured Clup]</a:Name>\r\n                    <a:Value/>\r\n                </a:NameValue>\r\n                <a:NameValue>\r\n                    <a:Name>[Agent/Company Name]</a:Name>\r\n                    <a:Value>1st Nationwide Title Agency, Ltd</a:Value>\r\n                </a:NameValue>\r\n                <a:NameValue>\r\n                    <a:Name>[Agent/Company Street Address]</a:Name>\r\n                    <a:Value>6155 Park Square Dr Ste 5 </a:Value>\r\n                </a:NameValue>\r\n                <a:NameValue>\r\n                    <a:Name>[Agent/Company City]</a:Name>\r\n                    <a:Value>Lorain</a:Value>\r\n                </a:NameValue>\r\n                <a:NameValue>\r\n                    <a:Name>[Agent/Company State]</a:Name>\r\n                    <a:Value>OH</a:Value>\r\n                </a:NameValue>\r\n                <a:NameValue>\r\n                    <a:Name>[Agent/Company Zip Code]</a:Name>\r\n                    <a:Value>44053-4145</a:Value>\r\n                </a:NameValue>\r\n                <a:NameValue>\r\n                    <a:Name>[Agent/Company Telephone]</a:Name>\r\n                    <a:Value/>\r\n                </a:NameValue>\r\n                <a:NameValue>\r\n                    <a:Name>[Doing Business As]</a:Name>\r\n                    <a:Value/>\r\n                </a:NameValue>\r\n                <a:NameValue>\r\n                    <a:Name>[Property Additional Data]</a:Name>\r\n                    <a:Value/>\r\n                </a:NameValue>\r\n                <a:NameValue>\r\n                    <a:Name>[Property Street Address]</a:Name>\r\n                    <a:Value>4165 Ashford Circle</a:Value>\r\n                </a:NameValue>\r\n                <a:NameValue>\r\n                    <a:Name>[Property City]</a:Name>\r\n                    <a:Value>Columbia</a:Value>\r\n                </a:NameValue>\r\n                <a:NameValue>\r\n                    <a:Name>[Property State]</a:Name>\r\n                    <a:Value>OH</a:Value>\r\n                </a:NameValue>\r\n                <a:NameValue>\r\n                    <a:Name>[Property Zip Code]</a:Name>\r\n                    <a:Value>65023</a:Value>\r\n                </a:NameValue>\r\n                <a:NameValue>\r\n                    <a:Name>[Property County]</a:Name>\r\n                    <a:Value>San Bento</a:Value>\r\n                </a:NameValue>\r\n            </FormFields>\r\n            <OnBehalfOfUser>divya.s5@fnf.com</OnBehalfOfUser>\r\n            <TraxToken>{{json_web_token_12cr}}</TraxToken>\r\n        </GenerateCPLRequest>\r\n    </s:Body>\r\n</s:Envelope>",
+          "options": {
+            "raw": {
+              "language": "xml"
+            }
+          }
+        },
+        "url": {
+          "raw": "https://cpltrainfuture.fnf.com/v3/CPLManagement.svc",
+          "protocol": "https",
+          "host": [
+            "cpltrainfuture",
+            "fnf",
+            "com"
+          ],
+          "path": [
+            "v3",
+            "CPLManagement.svc"
+          ],
+          "query": [
+            {
+              "key": "3",
+              "value": null,
+              "disabled": true
+            }
+          ]
+        }
+      },
+      "response": []
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "packages": {},
+        "requests": {},
+        "exec": [
+          ""
+        ]
+      }
+    },
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "packages": {},
+        "requests": {},
+        "exec": [
+          ""
+        ]
+      }
+    }
+  ],
+  "variable": [
+    {
+      "value": ""
+    },
+    {
+      "key": "userToken",
+      "value": ""
+    },
+    {
+      "key": "json_web_token_12cr",
+      "secret": true
+    }
+  ]
+}

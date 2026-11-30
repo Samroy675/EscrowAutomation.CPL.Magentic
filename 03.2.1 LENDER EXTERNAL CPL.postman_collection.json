@@ -1,0 +1,719 @@
+{
+  "info": {
+    "_postman_id": "980314c9-77a3-48e2-92a6-983e9506e6f2",
+    "name": "03.2.1 LENDER EXTERNAL CPL",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "_exporter_id": "48098548",
+    "_collection_link": "https://go.postman.co/collection/48098548-980314c9-77a3-48e2-92a6-983e9506e6f2?source=collection_link"
+  },
+  "item": [
+    {
+      "name": "GET VendorToken",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "var jsonData = JSON.parse(responseBody)\r",
+              "postman.setEnvironmentVariable(\"jwtToken\", jsonData.jwtToken);"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text",
+            "disabled": true
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\r\n  \"clientId\": \"{{G_CLIENTID}}\",\r\n  \"secretKey\": \"{{G_SECRET_KEY}}\"\r\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "https://{{G_VENDOR_URL}}/api/FnfAuthIdentityProvider/GetToken",
+          "protocol": "https",
+          "host": [
+            "{{G_VENDOR_URL}}"
+          ],
+          "path": [
+            "api",
+            "FnfAuthIdentityProvider",
+            "GetToken"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "POST User Token",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "var jsonData = JSON.parse(responseBody)\r",
+              "postman.setEnvironmentVariable(\"access_token\", jsonData.user_token);"
+            ],
+            "type": "text/javascript",
+            "packages": {}
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "body": {
+          "mode": "raw",
+          "raw": "{\r\n  \"accessToken\": \"{{jwtToken}}\",\r\n  \"onBehalfOfUser\": \"automation16@externaluser.com\"\r\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "https://{{G_USE_URL}}-{{G_ENV}}.fnf.com/o/oauth2/userToken",
+          "protocol": "https",
+          "host": [
+            "{{G_USE_URL}}-{{G_ENV}}",
+            "fnf",
+            "com"
+          ],
+          "path": [
+            "o",
+            "oauth2",
+            "userToken"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "CreateLENDERCPL",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "// var XMLBody = xml2Json(responseBody)\r",
+              "// pm.globals.set(\"DocumentID\",XMLBody['s:Envelope']['s:Body']['GenerateCPLResponse']['CPLLetters']['a:CPLLetter']['a:DocumentId'])\r",
+              "// console.log(\"Document ID:\" + pm.globals.get('DocumentID'));\r",
+              "// console.log(\"SOAP Action: CreateCPL\");\r",
+              ""
+            ],
+            "type": "text/javascript",
+            "packages": {},
+            "requests": {}
+          }
+        },
+        {
+          "listen": "prerequest",
+          "script": {
+            "exec": [
+              "var current_date = require('moment')\r",
+              "pm.globals.set('effectivedate', current_date().format((\"MM/DD/YYYY\")));\r",
+              "pm.globals.set('liabilityamount', Math.floor(Math.random() * 1000));\r",
+              "pm.globals.set('loannumber', current_date().format((\"YYYYMMDD_HHmmSS\")));\r",
+              "\r",
+              "pm.globals.set('underwriter', 'CTIC');\r",
+              "pm.globals.set('state', 'GA');"
+            ],
+            "type": "text/javascript",
+            "packages": {},
+            "requests": {}
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{jwtToken}}",
+            "type": "text"
+          },
+          {
+            "key": "ClientID",
+            "value": "{{G_CLIENTID}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "text/xml",
+            "type": "text"
+          },
+          {
+            "key": "SOAPAction",
+            "value": "CreateCPL",
+            "type": "text"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\">\r\n\t<s:Body>\r\n\t\t<GenerateCPLRequest xmlns=\"http://cpl.fnf.com/services/v3/cplmanagement/\">\r\n\t\t\t<CPLInformation xmlns:a=\"http://schemas.datacontract.org/2004/07/FNF.CPL.ServiceModel.Data.V3\" xmlns:i=\"http://www.w3.org/2001/XMLSchema-instance\">\r\n\t\t\t\t<a:ApprovedAttorneyCLUP>132053.1.72.10</a:ApprovedAttorneyCLUP>\r\n\t\t\t\t<a:CLUP>5660.1.72.10</a:CLUP>\r\n\t\t\t\t<a:DBAsIndicator>true</a:DBAsIndicator>\r\n\t\t\t\t<a:DocumentId i:nil=\"true\"/>\r\n\t\t\t\t<a:FormName>Standard CPL_GA</a:FormName>\r\n\t\t\t\t<a:LegalNameIndicator>true</a:LegalNameIndicator>\r\n\t\t\t\t<a:OrderNumber>API_FILE-{{$timestamp}}</a:OrderNumber>\r\n\t\t\t\t<a:RecipientTypes xmlns:b=\"http://schemas.datacontract.org/2004/07/FNF.CPL.ServiceModel.Data.Enums\">\r\n\t\t\t\t\t<b:RecipientType>Lender</b:RecipientType>\r\n\t\t\t\t</a:RecipientTypes>\r\n\t\t\t\t<a:SecondaryInsuredCLUP i:nil=\"true\"/>\r\n\t\t\t\t<a:StateAbbreviation>{{state}}</a:StateAbbreviation>\r\n\t\t\t\t<a:UnderwriterShortName>{{underwriter}}</a:UnderwriterShortName>\r\n\t\t\t</CPLInformation>\r\n\t\t\t<FormFields xmlns:a=\"http://schemas.datacontract.org/2004/07/FNF.CPL.ServiceModel.Data.V3\" xmlns:i=\"http://www.w3.org/2001/XMLSchema-instance\">\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Liability Limit Amount]</a:Name>\r\n\t\t\t\t\t<a:Value>{{liabilityamount}}</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Date]</a:Name>\r\n\t\t\t\t\t<a:Value>{{effectivedate}}</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Underwriter]</a:Name>\r\n\t\t\t\t\t<a:Value>Underwriter-R-461</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[File Number]</a:Name>\r\n\t\t\t\t\t<a:Value>File Number-R-229</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Buyer/Borrower Name]</a:Name>\r\n\t\t\t\t\t<a:Value>Aileen Villanueva</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Buyer/Borrower Street Address]</a:Name>\r\n\t\t\t\t\t<a:Value>Buyer/Borrower Street Address-R-608</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Buyer/Borrower Zip Code]</a:Name>\r\n\t\t\t\t\t<a:Value>Buyer/Borrower Zip Code-R-554</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Buyer/Borrower City]</a:Name>\r\n\t\t\t\t\t<a:Value>Buyer/Borrower City-R-102</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Buyer/Borrower State]</a:Name>\r\n\t\t\t\t\t<a:Value>Buyer/Borrower State-R-122</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Seller Name]</a:Name>\r\n\t\t\t\t\t<a:Value>Seller Name-R-332</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Seller Street Address]</a:Name>\r\n\t\t\t\t\t<a:Value>Seller Street Address-R-189</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Seller Zip Code]</a:Name>\r\n\t\t\t\t\t<a:Value>Seller Zip Code-R-618</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Seller City]</a:Name>\r\n\t\t\t\t\t<a:Value>Seller City-R-718</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Seller State]</a:Name>\r\n\t\t\t\t\t<a:Value>Seller State-R-171</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Lender Name]</a:Name>\r\n\t\t\t\t\t<a:Value>Bank of America N.A.</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Lender Clause]</a:Name>\r\n\t\t\t\t\t<a:Value>and/or United States Department of Agriculture, its respective successors and/or assigns as their interests may appear</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Lender Attention]</a:Name>\r\n\t\t\t\t\t<a:Value></a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Lender Address 1]</a:Name>\r\n\t\t\t\t\t<a:Value>P.O. Box 202028</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Lender Address 2]</a:Name>\r\n\t\t\t\t\t<a:Value></a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Lender Zip Code]</a:Name>\r\n\t\t\t\t\t<a:Value>29502-2028</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Lender City]</a:Name>\r\n\t\t\t\t\t<a:Value>Florence</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Lender State]</a:Name>\r\n\t\t\t\t\t<a:Value>SC</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Loan Number]</a:Name>\r\n\t\t\t\t\t<a:Value>{{loannumber}}</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[SettAgent]</a:Name>\r\n\t\t\t\t\t<a:Value>SettAgent-NR-10</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Secondary Agent DBA Indicator]</a:Name>\r\n\t\t\t\t\t<a:Value>false</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Secondary Agent Legal Name Indicator]</a:Name>\r\n\t\t\t\t\t<a:Value>false</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Secondary Agent/Company City]</a:Name>\r\n\t\t\t\t\t<a:Value>Secondary Agent/Company City-NR-71</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Secondary Agent/Company Name]</a:Name>\r\n\t\t\t\t\t<a:Value>Secondary Agent/Company Name-NR-71</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Secondary Agent/Company State]</a:Name>\r\n\t\t\t\t\t<a:Value>Secondary Agent/Company State-NR-32</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Secondary Agent/Company Street Address]</a:Name>\r\n\t\t\t\t\t<a:Value>Secondary Agent/Company Street Address-NR-60</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Secondary Agent/Company Telephone]</a:Name>\r\n\t\t\t\t\t<a:Value>Secondary Agent/Company Telephone-NR-97</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Secondary Agent/Company Zip Code]</a:Name>\r\n\t\t\t\t\t<a:Value>Secondary Agent/Company Zip Code-NR-82</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Secondary Doing Business As]</a:Name>\r\n\t\t\t\t\t<a:Value>Secondary Doing Business As-NR-76</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Secondary Insured Clup]</a:Name>\r\n\t\t\t\t\t<a:Value></a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Agent/Company Name]</a:Name>\r\n\t\t\t\t\t<a:Value>Agent/Company Name-R-727</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Agent/Company Street Address]</a:Name>\r\n\t\t\t\t\t<a:Value>Agent/Company Street Address-R-553</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Agent/Company City]</a:Name>\r\n\t\t\t\t\t<a:Value>Agent/Company City-R-992</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Agent/Company State]</a:Name>\r\n\t\t\t\t\t<a:Value>Agent/Company State-R-341</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Agent/Company Zip Code]</a:Name>\r\n\t\t\t\t\t<a:Value>Agent/Company Zip Code-R-863</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Agent/Company Telephone]</a:Name>\r\n\t\t\t\t\t<a:Value>Agent/Company Telephone-NR-14</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Doing Business As]</a:Name>\r\n\t\t\t\t\t<a:Value/>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Property Additional Data]</a:Name>\r\n\t\t\t\t\t<a:Value>Property Additional Data-NR-15</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Property Street Address]</a:Name>\r\n\t\t\t\t\t<a:Value>123 Main St.,</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Property City]</a:Name>\r\n\t\t\t\t\t<a:Value>Clarkesville</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Property State]</a:Name>\r\n\t\t\t\t\t<a:Value>GA</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Property Zip Code]</a:Name>\r\n\t\t\t\t\t<a:Value>30523</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Property County]</a:Name>\r\n\t\t\t\t\t<a:Value>Habersham</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t</FormFields>\r\n\t\t\t<OnBehalfOfUser>aileen.villanueva@fnf.com</OnBehalfOfUser>\r\n\t\t\t<TraxToken i:nil=\"true\" xmlns:i=\"http://www.w3.org/2001/XMLSchema-instance\"/>\r\n\t\t</GenerateCPLRequest>\r\n\t</s:Body>\r\n</s:Envelope>",
+          "options": {
+            "raw": {
+              "language": "xml"
+            }
+          }
+        },
+        "url": {
+          "raw": "https://{{G_CPL_ENV}}/V3/CPLManagement.svc",
+          "protocol": "https",
+          "host": [
+            "{{G_CPL_ENV}}"
+          ],
+          "path": [
+            "V3",
+            "CPLManagement.svc"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "SearchCPL",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "var XMLBody = xml2Json(responseBody)\r",
+              "pm.globals.set(\"OrderNumber\",XMLBody['s:Envelope']['s:Body']['SearchCPLResponse']['SearchResults']['a:CPLSearchResult']['a:OrderNumber'])\r",
+              "pm.globals.set(\"AgentNumber\",XMLBody['s:Envelope']['s:Body']['SearchCPLResponse']['SearchResults']['a:CPLSearchResult']['a:CLUP'])\r",
+              "console.log(\"Order Number:\" + pm.globals.get('OrderNumber'));\r",
+              "console.log(\"Agent Number:\" + pm.globals.get('AgentNumber'));\r",
+              "console.log(\"SOAP Action: SearchCPL\");"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{jwtToken}}",
+            "type": "text"
+          },
+          {
+            "key": "ClientID",
+            "value": "{{G_CLIENTID}}",
+            "type": "text"
+          },
+          {
+            "key": "SOAPAction",
+            "value": "SearchCPL",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "text/xml",
+            "type": "text"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\">\n    <s:Body>\n        <SearchCPLRequest xmlns=\"http://cpl.fnf.com/services/v3/cplmanagement/\">\n            <OnBehalfOfUser>Aileen.Villanueva@fnf.com</OnBehalfOfUser>\n            <SearchCriteria xmlns:a=\"http://schemas.datacontract.org/2004/07/FNF.CPL.ServiceModel.Data.V3\" xmlns:i=\"http://www.w3.org/2001/XMLSchema-instance\">\n                <a:CLUPCustomer i:nil=\"true\"/>\n                <a:CLUPLocation i:nil=\"true\"/>\n                <a:CLUPPropertyState i:nil=\"true\"/>\n                <a:CLUPUnderwriter i:nil=\"true\"/>\n                <a:CLUPs i:nil=\"true\" xmlns:b=\"http://schemas.microsoft.com/2003/10/Serialization/Arrays\"/>\n                <a:DocumentId>{{DocumentID}}</a:DocumentId>\n                <a:DocumentStatus i:nil=\"true\"/>\n                <a:FromDate i:nil=\"true\"/>\n                <a:LetterName i:nil=\"true\"/>\n                <a:OrderNumber i:nil=\"true\"/>\n                <a:PropertyAddress i:nil=\"true\"/>\n                <a:PropertyCity i:nil=\"true\"/>\n                <a:PropertyCounty i:nil=\"true\"/>\n                <a:PropertyState i:nil=\"true\"/>\n                <a:PropertyZip></a:PropertyZip>\n                <a:RecipientName i:nil=\"true\"/>\n                <a:TemplateName i:nil=\"true\"/>\n                <a:ToDate i:nil=\"true\"/>\n            </SearchCriteria>\n        </SearchCPLRequest>\n    </s:Body>\n</s:Envelope>"
+        },
+        "url": {
+          "raw": "https://{{G_CPL_ENV}}/V3/CPLManagement.svc",
+          "protocol": "https",
+          "host": [
+            "{{G_CPL_ENV}}"
+          ],
+          "path": [
+            "V3",
+            "CPLManagement.svc"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "GetCPLList",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "console.log(\"SOAP Action: GetCPLList\");"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{jwtToken}}",
+            "type": "text"
+          },
+          {
+            "key": "ClientID",
+            "value": "{{G_CLIENTID}}",
+            "type": "text"
+          },
+          {
+            "key": "SOAPAction",
+            "value": "GetCPLList",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "text/xml",
+            "type": "text"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\">\n    <s:Body>\n        <GetCPLListRequest xmlns=\"http://cpl.fnf.com/services/v3/cplmanagement/\">\n            <CLUP>{{AgentNumber}}</CLUP>\n            <OnBehalfOfUser>Aileen.Villanueva@fnf.com</OnBehalfOfUser>\n            <OrderNumber>{{OrderNumber}}</OrderNumber>\n            <StateAbbreviation>{{state}}</StateAbbreviation>\n            <UnderwriterShortName>{{underwriter}}</UnderwriterShortName>\n        </GetCPLListRequest>\n    </s:Body>\n</s:Envelope>"
+        },
+        "url": {
+          "raw": "https://{{G_CPL_ENV}}/V3/CPLManagement.svc",
+          "protocol": "https",
+          "host": [
+            "{{G_CPL_ENV}}"
+          ],
+          "path": [
+            "V3",
+            "CPLManagement.svc"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "GetCPLMetaData",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "console.log(\"SOAP Action: GetCPLMetaData\");"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{jwtToken}}",
+            "type": "text"
+          },
+          {
+            "key": "ClientID",
+            "value": "{{G_CLIENTID}}",
+            "type": "text"
+          },
+          {
+            "key": "SOAPAction",
+            "value": "GetCPLMetaData",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "text/xml",
+            "type": "text"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\">\n    <s:Body>\n        <GetCPLMetadataRequest xmlns=\"http://cpl.fnf.com/services/v3/cplmanagement/\">\n            <DocumentId>{{DocumentID}}</DocumentId>\n            <FormName>Standard CPL_GA</FormName>\n            <OnBehalfOfUser>Aileen.Villanueva@fnf.com</OnBehalfOfUser>\n            <RecipientTypes xmlns:a=\"http://schemas.datacontract.org/2004/07/FNF.CPL.ServiceModel.Data.Enums\" xmlns:i=\"http://www.w3.org/2001/XMLSchema-instance\">\n                <a:RecipientType>Seller</a:RecipientType><a:RecipientType>Buyer</a:RecipientType><a:RecipientType>Lender</a:RecipientType>\n            </RecipientTypes>\n            <StateAbbreviation>FL</StateAbbreviation>\n        </GetCPLMetadataRequest>\n    </s:Body>\n</s:Envelope>"
+        },
+        "url": {
+          "raw": "https://{{G_CPL_ENV}}/V3/CPLManagement.svc",
+          "protocol": "https",
+          "host": [
+            "{{G_CPL_ENV}}"
+          ],
+          "path": [
+            "V3",
+            "CPLManagement.svc"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "RePrintCPL",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "console.log(\"SOAP Action: RePrintCPL\");"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{jwtToken}}",
+            "type": "text"
+          },
+          {
+            "key": "ClientID",
+            "value": "{{G_CLIENTID}}",
+            "type": "text"
+          },
+          {
+            "key": "SOAPAction",
+            "value": "RePrintCPL",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "text/xml",
+            "type": "text"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\">\n    <s:Body>\n        <RePrintCPLRequest  xmlns=\"http://cpl.fnf.com/services/v3/cplmanagement/\">\n            <DocumentId>{{DocumentID}}</DocumentId>  \n            <OnBehalfOfUser>Aileen.Villanueva@fnf.com</OnBehalfOfUser>                                     \n        </RePrintCPLRequest >\n    </s:Body>\n</s:Envelope>"
+        },
+        "url": {
+          "raw": "https://{{G_CPL_ENV}}/V3/CPLManagement.svc",
+          "protocol": "https",
+          "host": [
+            "{{G_CPL_ENV}}"
+          ],
+          "path": [
+            "V3",
+            "CPLManagement.svc"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "ReportToTrax",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "console.log(\"SOAP Action: ReportToTrax\");"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{jwtToken}}",
+            "type": "text"
+          },
+          {
+            "key": "ClientID",
+            "value": "{{G_CLIENTID}}",
+            "type": "text"
+          },
+          {
+            "key": "SOAPAction",
+            "value": "ReportToTrax",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "text/xml",
+            "type": "text"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\">\n    <s:Body>\n        <ReportToTraxRequest  xmlns=\"http://cpl.fnf.com/services/v3/cplmanagement/\">\n            <DocumentId>{{DocumentID}}</DocumentId>  \n            <OnBehalfOfUser>Aileen.Villanueva@fnf.com</OnBehalfOfUser>                                     \n        </ReportToTraxRequest >\n    </s:Body>\n</s:Envelope>"
+        },
+        "url": {
+          "raw": "https://{{G_CPL_ENV}}/V3/CPLManagement.svc",
+          "protocol": "https",
+          "host": [
+            "{{G_CPL_ENV}}"
+          ],
+          "path": [
+            "V3",
+            "CPLManagement.svc"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "VoidCPL",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "console.log(\"SOAP Action: VoidCPL\");"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{jwtToken}}",
+            "type": "text"
+          },
+          {
+            "key": "ClientID",
+            "value": "{{G_CLIENTID}}",
+            "type": "text"
+          },
+          {
+            "key": "SOAPAction",
+            "value": "VoidCPL",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "text/xml",
+            "type": "text"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\">\n    <s:Body>\n        <VoidCPLRequest  xmlns=\"http://cpl.fnf.com/services/v3/cplmanagement/\">\n            <DocumentId>{{DocumentID}}</DocumentId>  \n            <OnBehalfOfUser>Aileen.Villanueva@fnf.com</OnBehalfOfUser>                                     \n        </VoidCPLRequest >\n    </s:Body>\n</s:Envelope>"
+        },
+        "url": {
+          "raw": "https://{{G_CPL_ENV}}/V3/CPLManagement.svc",
+          "protocol": "https",
+          "host": [
+            "{{G_CPL_ENV}}"
+          ],
+          "path": [
+            "V3",
+            "CPLManagement.svc"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "IsAlive",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "console.log(\"SOAP Action: IsAlive\");"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{jwtToken}}",
+            "type": "text"
+          },
+          {
+            "key": "ClientID",
+            "value": "{{G_CLIENTID}}",
+            "type": "text"
+          },
+          {
+            "key": "SOAPAction",
+            "value": "IsAlive",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "text/xml",
+            "type": "text"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\">\n    <s:Body>\n        <IsAlive xmlns=\"http://cpl.fnf.com/services/v3/cplmanagement/\">                                 \n        </IsAlive >\n    </s:Body>\n</s:Envelope>"
+        },
+        "url": {
+          "raw": "https://{{G_CPL_ENV}}/V3/CPLManagement.svc",
+          "protocol": "https",
+          "host": [
+            "{{G_CPL_ENV}}"
+          ],
+          "path": [
+            "V3",
+            "CPLManagement.svc"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test API",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "body": {
+          "mode": "raw",
+          "raw": "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\">\r\n\t<s:Body>\r\n\t\t<GenerateCPLRequest xmlns=\"http://cpl.fnf.com/services/v3/cplmanagement/\">\r\n\t\t\t<CPLInformation xmlns:a=\"http://schemas.datacontract.org/2004/07/FNF.CPL.ServiceModel.Data.V3\" xmlns:i=\"http://www.w3.org/2001/XMLSchema-instance\">\r\n\t\t\t\t<a:ApprovedAttorneyCLUP>132053.1.72.10</a:ApprovedAttorneyCLUP>\r\n\t\t\t\t<a:CLUP>5660.1.72.10</a:CLUP>\r\n\t\t\t\t<a:DBAsIndicator>true</a:DBAsIndicator>\r\n\t\t\t\t<a:FormName>Standard CPL_GA</a:FormName>\r\n\t\t\t\t<a:LegalNameIndicator>true</a:LegalNameIndicator>\r\n\t\t\t\t<a:OrderNumber>CH26012109</a:OrderNumber>\r\n\t\t\t\t<a:RecipientTypes xmlns:b=\"http://schemas.datacontract.org/2004/07/FNF.CPL.ServiceModel.Data.Enums\">\r\n\t\t\t\t\t<b:RecipientType>Lender</b:RecipientType>\r\n\t\t\t\t</a:RecipientTypes>\r\n\t\t\t\t<a:SecondaryInsuredCLUP i:nil=\"true\"/>\r\n\t\t\t\t<a:StateAbbreviation>IL</a:StateAbbreviation>\r\n\t\t\t\t<a:UnderwriterShortName>CTIC</a:UnderwriterShortName>\r\n\t\t\t</CPLInformation>\r\n\t\t\t<FormFields xmlns:a=\"http://schemas.datacontract.org/2004/07/FNF.CPL.ServiceModel.Data.V3\" xmlns:i=\"http://www.w3.org/2001/XMLSchema-instance\">\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Liability Limit Amount]</a:Name>\r\n\t\t\t\t\t<a:Value>5000000</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Date]</a:Name>\r\n\t\t\t\t\t<a:Value>09/07/2026</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Underwriter]</a:Name>\r\n\t\t\t\t\t<a:Value>Underwriter-R-461</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[File Number]</a:Name>\r\n\t\t\t\t\t<a:Value>CH26012109</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Buyer/Borrower Name]</a:Name>\r\n\t\t\t\t\t<a:Value>Aileen Villanueva</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Buyer/Borrower Street Address]</a:Name>\r\n\t\t\t\t\t<a:Value>Buyer/Borrower Street Address-R-608</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Buyer/Borrower Zip Code]</a:Name>\r\n\t\t\t\t\t<a:Value>Buyer/Borrower Zip Code-R-554</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Buyer/Borrower City]</a:Name>\r\n\t\t\t\t\t<a:Value>Buyer/Borrower City-R-102</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Buyer/Borrower State]</a:Name>\r\n\t\t\t\t\t<a:Value>Buyer/Borrower State-R-122</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Lender Name]</a:Name>\r\n\t\t\t\t\t<a:Value>Bank of America N.A.</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Lender Clause]</a:Name>\r\n\t\t\t\t\t<a:Value>and/or United States Department of Agriculture, its respective successors and/or assigns as their interests may appear</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Lender Attention]</a:Name>\r\n\t\t\t\t\t<a:Value></a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Lender Address 1]</a:Name>\r\n\t\t\t\t\t<a:Value>P.O. Box 202028</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Lender Address 2]</a:Name>\r\n\t\t\t\t\t<a:Value></a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Lender Zip Code]</a:Name>\r\n\t\t\t\t\t<a:Value>29502-2028</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Lender City]</a:Name>\r\n\t\t\t\t\t<a:Value>Florence</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Lender State]</a:Name>\r\n\t\t\t\t\t<a:Value>SC</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Loan Number]</a:Name>\r\n\t\t\t\t\t<a:Value>20260907_133889</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[SettAgent]</a:Name>\r\n\t\t\t\t\t<a:Value>Chicago Title and Trust Company</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Secondary Agent Legal Name Indicator]</a:Name>\r\n\t\t\t\t\t<a:Value>false</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Secondary Agent/Company City]</a:Name>\r\n\t\t\t\t\t<a:Value>Secondary Agent/Company City-NR-71</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Secondary Agent/Company Name]</a:Name>\r\n\t\t\t\t\t<a:Value>Secondary Agent/Company Name-NR-71</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Secondary Agent/Company State]</a:Name>\r\n\t\t\t\t\t<a:Value>Secondary Agent/Company State-NR-32</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Secondary Agent/Company Street Address]</a:Name>\r\n\t\t\t\t\t<a:Value>Secondary Agent/Company Street Address-NR-60</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Secondary Agent/Company Telephone]</a:Name>\r\n\t\t\t\t\t<a:Value>Secondary Agent/Company Telephone-NR-97</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Secondary Agent/Company Zip Code]</a:Name>\r\n\t\t\t\t\t<a:Value>Secondary Agent/Company Zip Code-NR-82</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Secondary Doing Business As]</a:Name>\r\n\t\t\t\t\t<a:Value>Secondary Doing Business As-NR-76</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Secondary Insured Clup]</a:Name>\r\n\t\t\t\t\t<a:Value></a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t <a:NameValue>\r\n\t\t\t\t\t<a:Name>[Agent/Company Name]</a:Name>\r\n\t\t\t\t\t<a:Value>Agent/Company Name-R-727</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Agent/Company Street Address]</a:Name>\r\n\t\t\t\t\t<a:Value>Agent/Company Street Address-R-553</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Agent/Company City]</a:Name>\r\n\t\t\t\t\t<a:Value>Agent/Company City-R-992</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Agent/Company State]</a:Name>\r\n\t\t\t\t\t<a:Value>Agent/Company State-R-341</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Agent/Company Zip Code]</a:Name>\r\n\t\t\t\t\t<a:Value>Agent/Company Zip Code-R-863</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Agent/Company Telephone]</a:Name>\r\n\t\t\t\t\t<a:Value>Agent/Company Telephone-NR-14</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Doing Business As]</a:Name>\r\n\t\t\t\t\t<a:Value/>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Property Street Address]</a:Name>\r\n\t\t\t\t\t<a:Value>123 Main St.,</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Property City]</a:Name>\r\n\t\t\t\t\t<a:Value>Clarkesville</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Property State]</a:Name>\r\n\t\t\t\t\t<a:Value>GA</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Property Zip Code]</a:Name>\r\n\t\t\t\t\t<a:Value>30523</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Property County]</a:Name>\r\n\t\t\t\t\t<a:Value>Habersham</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t</FormFields>\r\n\t\t\t<OnBehalfOfUser>aileen.villanueva@fnf.com</OnBehalfOfUser>\r\n\t\t\t<TraxToken i:nil=\"true\" xmlns:i=\"http://www.w3.org/2001/XMLSchema-instance\"/>\r\n\t\t</GenerateCPLRequest>\r\n\t</s:Body>\r\n</s:Envelope>",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "https://localhost:7102/scalar/v1#tag/agenttrax-lender-cpl/POST/api/v1/agenttrax/external-cpl/create-cpl-raw",
+          "protocol": "https",
+          "host": [
+            "localhost"
+          ],
+          "port": "7102",
+          "path": [
+            "scalar",
+            "v1"
+          ],
+          "hash": "tag/agenttrax-lender-cpl/POST/api/v1/agenttrax/external-cpl/create-cpl-raw"
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "GetCustomerNumber",
+      "request": {
+        "method": "GET",
+        "header": []
+      },
+      "response": []
+    },
+    {
+      "name": "GetAgentID",
+      "request": {
+        "method": "GET",
+        "header": []
+      },
+      "response": []
+    },
+    {
+      "name": "CreateCPL",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer"
+          },
+          {
+            "key": "Content-Type",
+            "value": "text/xml"
+          },
+          {
+            "key": "SOAPAction",
+            "value": "CreateCPL"
+          },
+          {
+            "key": "ClientID",
+            "value": ""
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\">\r\n\t<s:Body>\r\n\t\t<GenerateCPLRequest xmlns=\"http://cpl.fnf.com/services/v3/cplmanagement/\">\r\n\t\t\t<CPLInformation xmlns:a=\"http://schemas.datacontract.org/2004/07/FNF.CPL.ServiceModel.Data.V3\" xmlns:i=\"http://www.w3.org/2001/XMLSchema-instance\">\r\n\t\t\t\t<!-- <a:ApprovedAttorneyCLUP>132053.1.72.10</a:ApprovedAttorneyCLUP> -->\r\n\t\t\t\t<a:CLUP>5660.1.72.10</a:CLUP>\r\n\t\t\t\t<a:DBAsIndicator>true</a:DBAsIndicator>\r\n\t\t\t\t<!-- <a:DocumentId i:nil=\"true\"/> -->\r\n\t\t\t\t<a:FormName>Standard CPL_GA</a:FormName>\r\n\t\t\t\t<a:LegalNameIndicator>true</a:LegalNameIndicator>\r\n\t\t\t\t<a:OrderNumber>API_FILE-{{$timestamp}}</a:OrderNumber>\r\n\t\t\t\t<a:RecipientTypes xmlns:b=\"http://schemas.datacontract.org/2004/07/FNF.CPL.ServiceModel.Data.Enums\">\r\n\t\t\t\t\t<b:RecipientType>Lender</b:RecipientType>\r\n\t\t\t\t</a:RecipientTypes>\r\n\t\t\t\t<!-- <a:SecondaryInsuredCLUP i:nil=\"true\"/> -->\r\n\t\t\t\t<a:StateAbbreviation>{{state}}</a:StateAbbreviation>\r\n\t\t\t\t<a:UnderwriterShortName>{{underwriter}}</a:UnderwriterShortName>\r\n\t\t\t</CPLInformation>\r\n\t\t\t<FormFields xmlns:a=\"http://schemas.datacontract.org/2004/07/FNF.CPL.ServiceModel.Data.V3\" xmlns:i=\"http://www.w3.org/2001/XMLSchema-instance\">\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Liability Limit Amount]</a:Name>\r\n\t\t\t\t\t<a:Value>{{liabilityamount}}</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Date]</a:Name>\r\n\t\t\t\t\t<a:Value>{{effectivedate}}</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Underwriter]</a:Name>\r\n\t\t\t\t\t<a:Value>Underwriter-R-461</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[File Number]</a:Name>\r\n\t\t\t\t\t<a:Value>CH26012109</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Buyer/Borrower Name]</a:Name>\r\n\t\t\t\t\t<a:Value>Aileen Villanueva</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Buyer/Borrower Street Address]</a:Name>\r\n\t\t\t\t\t<a:Value>Buyer/Borrower Street Address-R-608</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Buyer/Borrower Zip Code]</a:Name>\r\n\t\t\t\t\t<a:Value>Buyer/Borrower Zip Code-R-554</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Buyer/Borrower City]</a:Name>\r\n\t\t\t\t\t<a:Value>Buyer/Borrower City-R-102</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Buyer/Borrower State]</a:Name>\r\n\t\t\t\t\t<a:Value>Buyer/Borrower State-R-122</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<!-- <a:NameValue>\r\n\t\t\t\t\t<a:Name>[Seller Name]</a:Name>\r\n\t\t\t\t\t<a:Value>Seller Name-R-332</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Seller Street Address]</a:Name>\r\n\t\t\t\t\t<a:Value>Seller Street Address-R-189</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Seller Zip Code]</a:Name>\r\n\t\t\t\t\t<a:Value>Seller Zip Code-R-618</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Seller City]</a:Name>\r\n\t\t\t\t\t<a:Value>Seller City-R-718</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Seller State]</a:Name>\r\n\t\t\t\t\t<a:Value>Seller State-R-171</a:Value>\r\n\t\t\t\t</a:NameValue> -->\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Lender Name]</a:Name>\r\n\t\t\t\t\t<a:Value>Bank of America N.A.</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Lender Clause]</a:Name>\r\n\t\t\t\t\t<a:Value>and/or United States Department of Agriculture, its respective successors and/or assigns as their interests may appear</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Lender Attention]</a:Name>\r\n\t\t\t\t\t<a:Value></a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Lender Address 1]</a:Name>\r\n\t\t\t\t\t<a:Value>P.O. Box 202028</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Lender Address 2]</a:Name>\r\n\t\t\t\t\t<a:Value></a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Lender Zip Code]</a:Name>\r\n\t\t\t\t\t<a:Value>29502-2028</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Lender City]</a:Name>\r\n\t\t\t\t\t<a:Value>Florence</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Lender State]</a:Name>\r\n\t\t\t\t\t<a:Value>SC</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Loan Number]</a:Name>\r\n\t\t\t\t\t<a:Value>{{loannumber}}</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[SettAgent]</a:Name>\r\n\t\t\t\t\t<a:Value>Chicago Title and Trust Company</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<!-- <a:NameValue>\r\n\t\t\t\t\t<a:Name>[Secondary Agent DBA Indicator]</a:Name>\r\n\t\t\t\t\t<a:Value>false</a:Value>\r\n\t\t\t\t</a:NameValue> -->\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Secondary Agent Legal Name Indicator]</a:Name>\r\n\t\t\t\t\t<a:Value>false</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Secondary Agent/Company City]</a:Name>\r\n\t\t\t\t\t<a:Value>Secondary Agent/Company City-NR-71</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Secondary Agent/Company Name]</a:Name>\r\n\t\t\t\t\t<a:Value>Secondary Agent/Company Name-NR-71</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Secondary Agent/Company State]</a:Name>\r\n\t\t\t\t\t<a:Value>Secondary Agent/Company State-NR-32</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Secondary Agent/Company Street Address]</a:Name>\r\n\t\t\t\t\t<a:Value>Secondary Agent/Company Street Address-NR-60</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Secondary Agent/Company Telephone]</a:Name>\r\n\t\t\t\t\t<a:Value>Secondary Agent/Company Telephone-NR-97</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Secondary Agent/Company Zip Code]</a:Name>\r\n\t\t\t\t\t<a:Value>Secondary Agent/Company Zip Code-NR-82</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Secondary Doing Business As]</a:Name>\r\n\t\t\t\t\t<a:Value>Secondary Doing Business As-NR-76</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Secondary Insured Clup]</a:Name>\r\n\t\t\t\t\t<a:Value></a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t <a:NameValue>\r\n\t\t\t\t\t<a:Name>[Agent/Company Name]</a:Name>\r\n\t\t\t\t\t<a:Value>Agent/Company Name-R-727</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Agent/Company Street Address]</a:Name>\r\n\t\t\t\t\t<a:Value>Agent/Company Street Address-R-553</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Agent/Company City]</a:Name>\r\n\t\t\t\t\t<a:Value>Agent/Company City-R-992</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Agent/Company State]</a:Name>\r\n\t\t\t\t\t<a:Value>Agent/Company State-R-341</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Agent/Company Zip Code]</a:Name>\r\n\t\t\t\t\t<a:Value>Agent/Company Zip Code-R-863</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Agent/Company Telephone]</a:Name>\r\n\t\t\t\t\t<a:Value>Agent/Company Telephone-NR-14</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Doing Business As]</a:Name>\r\n\t\t\t\t\t<a:Value/>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t <!-- <a:NameValue>\r\n\t\t\t\t\t<a:Name>[Property Additional Data]</a:Name>\r\n\t\t\t\t\t<a:Value>Property Additional Data-NR-15</a:Value>\r\n\t\t\t\t</a:NameValue>  -->\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Property Street Address]</a:Name>\r\n\t\t\t\t\t<a:Value>123 Main St.,</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Property City]</a:Name>\r\n\t\t\t\t\t<a:Value>Clarkesville</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Property State]</a:Name>\r\n\t\t\t\t\t<a:Value>GA</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Property Zip Code]</a:Name>\r\n\t\t\t\t\t<a:Value>30523</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t\t<a:NameValue>\r\n\t\t\t\t\t<a:Name>[Property County]</a:Name>\r\n\t\t\t\t\t<a:Value>Habersham</a:Value>\r\n\t\t\t\t</a:NameValue>\r\n\t\t\t</FormFields>\r\n\t\t\t<OnBehalfOfUser>aileen.villanueva@fnf.com</OnBehalfOfUser>\r\n              <!-- <OnBehalfOfUser>automation16@externaluser.com</OnBehalfOfUser> -->\r\n\t\t\t<TraxToken i:nil=\"true\" xmlns:i=\"http://www.w3.org/2001/XMLSchema-instance\"/>\r\n\t\t</GenerateCPLRequest>\r\n\t</s:Body>\r\n</s:Envelope>",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "https://cpltest.fnf.com/V3/CPLManagement.svc",
+          "protocol": "https",
+          "host": [
+            "cpltest",
+            "fnf",
+            "com"
+          ],
+          "path": [
+            "V3",
+            "CPLManagement.svc"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "CreateCPL Test",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "body": {
+          "mode": "raw",
+          "raw": "{\r\n  \"orderNumber\": \"CH26012109\",\r\n  \"buyerBorrowerName\": \"Aileen Villanueva\",\r\n  \"buyerBorrowerStreetAddress\": \"123 Main St.\",\r\n  \"buyerBorrowerCity\": \"Clarkesville\",\r\n  \"buyerBorrowerState\": \"GA\",\r\n  \"buyerBorrowerZipCode\": \"30523\",\r\n  \"lenderName\": \"Bank of America N.A.\",\r\n  \"lenderAddress1\": \"P.O. Box 202028\",\r\n  \"lenderCity\": \"Florence\",\r\n  \"lenderState\": \"SC\",\r\n  \"lenderZipCode\": \"29502-2028\",\r\n  \"loanNumber\": \"20260907_133889\",\r\n  \"propertyStreetAddress\": \"123 Main St.\",\r\n  \"propertyCity\": \"Clarkesville\",\r\n  \"propertyState\": \"IL\",\r\n  \"propertyZipCode\": \"30523\",\r\n  \"propertyCounty\": \"Habersham\"\r\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "https://localhost:7102/api/v1/agenttrax/external-cpl/create-cpl",
+          "protocol": "https",
+          "host": [
+            "localhost"
+          ],
+          "port": "7102",
+          "path": [
+            "api",
+            "v1",
+            "agenttrax",
+            "external-cpl",
+            "create-cpl"
+          ]
+        }
+      },
+      "response": []
+    }
+  ],
+  "variable": [
+    {
+      "key": "G_CPL_ENV",
+      "value": ""
+    },
+    {
+      "key": "G_VENDOR_URL",
+      "value": ""
+    },
+    {
+      "key": "G_USE_URL",
+      "value": ""
+    },
+    {
+      "key": "G_ENV",
+      "value": ""
+    }
+  ]
+}
