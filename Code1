@@ -1,0 +1,375 @@
+// <copyright file="AgentTraxConnector.cs" company="FNF">
+// Copyright (c) FNF. All rights reserved.
+// </copyright>
+
+namespace FNF.EscrowAutomation.Connectors.AgentTrax.Services
+{
+    using System.Collections.Generic;
+    using System.Net.Http.Json;
+    using System.Text;
+    using System.Xml.Serialization;
+    using FNF.EscrowAutomation.Connectors.AgentTrax.AuthHandler;
+    using FNF.EscrowAutomation.Connectors.AgentTrax.Models.DTOs.AgentTrax;
+    using FNF.EscrowAutomation.Connectors.AgentTrax.Models.Enums;
+    using FNF.EscrowAutomation.Connectors.AgentTrax.Models.Options;
+    using Microsoft.Extensions.Logging;
+    using Microsoft.Extensions.Options;
+
+    /// <summary>
+    /// Provides consolidated AgentTrax Lender CPL REST and SOAP integrations.
+    /// Handles both CPL lookups (states, agents, attorneys, settlement agents, liability)
+    /// and GenericCPL operations (token acquisition, CPL creation/reprinting).
+    /// </summary>
+    public class AgentTraxConnector : IAgentTraxConnector
+    {
+        private readonly HttpClient _httpClient;
+        private readonly ILogger<AgentTraxConnector> _logger;
+        private readonly AgentTraxOptions _options;
+
+        /// <summary>
+        /// Initializes a new instance of the <see cref="AgentTraxConnector"/> class.
+        /// </summary>
+        /// <param name="httpClient">The HTTP client.</param>
+        /// <param name="logger">The logger instance.</param>
+        /// <param name="options">The AgentTrax options.</param>
+        public AgentTraxConnector(
+            HttpClient httpClient,
+            ILogger<AgentTraxConnector> logger,
+            IOptions<AgentTraxOptions> options)
+        {
+            ArgumentNullException.ThrowIfNull(httpClient);
+            ArgumentNullException.ThrowIfNull(logger);
+            ArgumentNullException.ThrowIfNull(options);
+
+            this._httpClient = httpClient;
+            this._logger = logger;
+            this._options = options.Value;
+        }
+
+        /// <inheritdoc/>
+        public async Task<IEnumerable<GetStatesResponse>?> GetStatesAsync(CancellationToken cancellationToken = default)
+        {
+            try
+            {
+                this._logger.LogInformation("Getting states from AgentTrax");
+                var requestUri = this.BuildRestPath(AgentTraxEndpoint.GetStates.GetPath());
+
+                using var request = new HttpRequestMessage(HttpMethod.Get, requestUri);
+                await this.AddUserAuthorizationAsync(request, false, cancellationToken).ConfigureAwait(false);
+
+                using var response = await this._httpClient.SendAsync(request, cancellationToken).ConfigureAwait(false);
+                response.EnsureSuccessStatusCode();
+
+                var result = await response.Content.ReadFromJsonAsync<IEnumerable<GetStatesResponse>>(cancellationToken).ConfigureAwait(false);
+                this._logger.LogInformation("Successfully got states from AgentTrax");
+                return result;
+            }
+            catch (Exception ex)
+            {
+                this._logger.LogError(ex, "Error getting states from AgentTrax");
+                throw;
+            }
+        }
+
+        /// <inheritdoc/>
+        public async Task<IEnumerable<CplAgentsResponse>?> GetCPLAgentsAsync(string state, CancellationToken cancellationToken = default)
+        {
+            try
+            {
+                ArgumentException.ThrowIfNullOrWhiteSpace(state);
+
+                this._logger.LogInformation("Getting CPL agents from AgentTrax");
+                var requestUri = this.BuildRestPath(AgentTraxEndpoint.CplAgents.GetPath()
+                    .Replace("{state}", Uri.EscapeDataString(state), StringComparison.Ordinal));
+
+                using var request = new HttpRequestMessage(HttpMethod.Get, requestUri);
+                await this.AddUserAuthorizationAsync(request, true, cancellationToken).ConfigureAwait(false);
+
+                using var response = await this._httpClient.SendAsync(request, cancellationToken).ConfigureAwait(false);
+                response.EnsureSuccessStatusCode();
+
+                var result = await response.Content.ReadFromJsonAsync<IEnumerable<CplAgentsResponse>>(cancellationToken).ConfigureAwait(false);
+                this._logger.LogInformation("Successfully got CPL agents from AgentTrax");
+                return result;
+            }
+            catch (Exception ex)
+            {
+                this._logger.LogError(ex, "Error getting CPL agents from AgentTrax");
+                throw;
+            }
+        }
+
+        /// <inheritdoc/>
+        public async Task<IEnumerable<SettlementAgentsResponse>?> GetSettlementAgentsAsync(string agentNumber, CancellationToken cancellationToken = default)
+        {
+            try
+            {
+                ArgumentException.ThrowIfNullOrWhiteSpace(agentNumber);
+
+                this._logger.LogInformation("Getting settlement agents for {AgentNumber}", agentNumber);
+
+                var requestUri = this.BuildRestPath(AgentTraxEndpoint.SettlementAgents.GetPath().Replace("{agentNumber}", Uri.EscapeDataString(agentNumber), StringComparison.Ordinal));
+
+                using var request = new HttpRequestMessage(HttpMethod.Get, requestUri);
+                await this.AddUserAuthorizationAsync(request, false, cancellationToken).ConfigureAwait(false);
+                using var response = await this._httpClient.SendAsync(request, cancellationToken).ConfigureAwait(false);
+
+                response.EnsureSuccessStatusCode();
+
+                var result = await response.Content.ReadFromJsonAsync<IEnumerable<SettlementAgentsResponse>>(cancellationToken).ConfigureAwait(false);
+                this._logger.LogInformation("Successfully got settlement agents for {AgentNumber}", agentNumber);
+                return result;
+            }
+            catch (Exception ex)
+            {
+                this._logger.LogError(ex, "Error getting settlement agents for {AgentNumber}", agentNumber);
+                throw;
+            }
+        }
+
+        /// <inheritdoc/>
+        public async Task<IEnumerable<AgentOptionsResponse>?> GetAgentOptionsAsync(string state, CancellationToken cancellationToken = default)
+        {
+            try
+            {
+                ArgumentException.ThrowIfNullOrWhiteSpace(state);
+
+                this._logger.LogInformation("Getting agent options for state {State}", state);
+
+                var requestUri = this.BuildRestPath(AgentTraxEndpoint.AgentOptions.GetPath().Replace("{state}", Uri.EscapeDataString(state), StringComparison.Ordinal));
+
+                using var request = new HttpRequestMessage(HttpMethod.Get, requestUri);
+                await this.AddUserAuthorizationAsync(request, true, cancellationToken).ConfigureAwait(false);
+                using var response = await this._httpClient.SendAsync(request, cancellationToken).ConfigureAwait(false);
+
+                response.EnsureSuccessStatusCode();
+
+                var result = await response.Content.ReadFromJsonAsync<List<AgentOptionsResponse>>(cancellationToken).ConfigureAwait(false);
+                this._logger.LogInformation("Successfully got agent options for state {State}", state);
+                return result;
+            }
+            catch (Exception ex)
+            {
+                this._logger.LogError(ex, "Error getting agent options for state {State}", state);
+                throw;
+            }
+        }
+
+        /// <inheritdoc/>
+        public async Task<IEnumerable<AttorneyAgentsResponse>?> GetApprovedAttorneyAgentsAsync(string state, string underwriterNumber, CancellationToken cancellationToken = default)
+        {
+            try
+            {
+                ArgumentException.ThrowIfNullOrWhiteSpace(state);
+                ArgumentException.ThrowIfNullOrWhiteSpace(underwriterNumber);
+
+                this._logger.LogInformation("Getting approved attorney agents for state {State} and underwriter {UnderwriterNumber}", state, underwriterNumber);
+
+                var requestUri = this.BuildRestPath(AgentTraxEndpoint.AttorneyAgents.GetPath().Replace("{state}", Uri.EscapeDataString(state), StringComparison.Ordinal).Replace("{underwriterNumber}", Uri.EscapeDataString(underwriterNumber), StringComparison.Ordinal));
+
+                using var request = new HttpRequestMessage(HttpMethod.Get, requestUri);
+                await this.AddUserAuthorizationAsync(request, true, cancellationToken).ConfigureAwait(false);
+                using var response = await this._httpClient.SendAsync(request, cancellationToken).ConfigureAwait(false);
+
+                response.EnsureSuccessStatusCode();
+
+                var result = await response.Content.ReadFromJsonAsync<IEnumerable<AttorneyAgentsResponse>>(cancellationToken).ConfigureAwait(false);
+                this._logger.LogInformation("Successfully got approved attorney agents for state {State} and underwriter {UnderwriterNumber}", state, underwriterNumber);
+                return result;
+            }
+            catch (Exception ex)
+            {
+                this._logger.LogError(ex, "Error getting approved attorney agents for state {State} and underwriter {UnderwriterNumber}", state, underwriterNumber);
+                throw;
+            }
+        }
+
+        /// <inheritdoc/>
+        public async Task<LiabilityResponse?> GetLiabilityAsync(string agentNumber, string fileNumber, CancellationToken cancellationToken = default)
+        {
+            try
+            {
+                ArgumentException.ThrowIfNullOrWhiteSpace(agentNumber);
+                ArgumentException.ThrowIfNullOrWhiteSpace(fileNumber);
+
+                this._logger.LogInformation("Getting liability for agent {AgentNumber} and file {FileNumber}", agentNumber, fileNumber);
+
+                var requestUri = this.BuildRestPath(AgentTraxEndpoint.Liability.GetPath().Replace("{agentNumber}", Uri.EscapeDataString(agentNumber), StringComparison.Ordinal).Replace("{fileNumber}", Uri.EscapeDataString(fileNumber), StringComparison.Ordinal));
+
+                using var request = new HttpRequestMessage(HttpMethod.Get, requestUri);
+                await this.AddUserAuthorizationAsync(request, true, cancellationToken).ConfigureAwait(false);
+                using var response = await this._httpClient.SendAsync(request, cancellationToken).ConfigureAwait(false);
+
+                response.EnsureSuccessStatusCode();
+
+                var result = await response.Content.ReadFromJsonAsync<LiabilityResponse>(cancellationToken).ConfigureAwait(false);
+                this._logger.LogInformation("Successfully got liability for agent {AgentNumber} and file {FileNumber}", agentNumber, fileNumber);
+                return result;
+            }
+            catch (Exception ex)
+            {
+                this._logger.LogError(ex, "Error getting liability for agent {AgentNumber} and file {FileNumber}", agentNumber, fileNumber);
+                throw;
+            }
+        }
+
+        /// <inheritdoc/>
+        public async Task<RePrintCplResponse?> RePrintCplAsync(RePrintCplRequest request, CancellationToken cancellationToken = default)
+        {
+            ArgumentNullException.ThrowIfNull(request);
+            ArgumentException.ThrowIfNullOrWhiteSpace(request.DocumentId);
+            ArgumentException.ThrowIfNullOrWhiteSpace(request.OnBehalfOfUser);
+
+            var requestUri = this.BuildSoapPath();
+
+            this._logger.LogInformation(
+                "Sending SOAP request to re-print CPL for documentId: {DocumentId} to endpoint: {RequestUri}",
+                request.DocumentId,
+                requestUri);
+
+            var soapBody = this.BuildRePrintCplSoapRequest(request.DocumentId, request.OnBehalfOfUser);
+
+            using var httpRequest = new HttpRequestMessage(HttpMethod.Post, requestUri)
+            {
+                Content = new StringContent(soapBody, Encoding.UTF8, "text/xml"),
+            };
+
+            httpRequest.Headers.TryAddWithoutValidation("SOAPAction", AgentTraxEndpoint.RePrintCpl.GetPath());
+            await this.AddVendorAuthorizationAsync(httpRequest, cancellationToken).ConfigureAwait(false);
+            using var response = await this._httpClient.SendAsync(httpRequest, cancellationToken).ConfigureAwait(false);
+            var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+
+            this._logger.LogDebug("SOAP response status: {StatusCode}", response.StatusCode);
+
+            if (!response.IsSuccessStatusCode)
+            {
+                this._logger.LogError("Error re-printing CPL. Status: {StatusCode}, Body: {Body}", response.StatusCode, body);
+                response.EnsureSuccessStatusCode();
+            }
+
+            var parsedResponse = this.ParseRePrintCplResponse(body);
+            this._logger.LogInformation("Successfully re-printed CPL for documentId: {DocumentId}", request.DocumentId);
+            return parsedResponse;
+        }
+
+        /// <inheritdoc/>
+        public async Task<CreateLenderCplResponse?> CreateLenderCplAsync(CreateLenderCplRequest request, CancellationToken cancellationToken = default)
+        {
+            ArgumentNullException.ThrowIfNull(request);
+            ArgumentException.ThrowIfNullOrWhiteSpace(request.OnBehalfOfUser);
+
+            var requestUri = this.BuildSoapPath();
+
+            this._logger.LogInformation(
+                "Sending SOAP request to create CPL with order: {OrderNumber} to endpoint: {RequestUri}",
+                request.OrderNumber,
+                requestUri);
+
+            var soapBody = this.BuildCreateLenderCplSoapRequest(request);
+
+            using var httpRequest = new HttpRequestMessage(HttpMethod.Post, requestUri)
+            {
+                Content = new StringContent(soapBody, Encoding.UTF8, "text/xml"),
+            };
+
+            httpRequest.Headers.TryAddWithoutValidation("SOAPAction", AgentTraxEndpoint.CreateCpl.GetPath());
+            await this.AddVendorAuthorizationAsync(httpRequest, cancellationToken).ConfigureAwait(false);
+
+            using var response = await this._httpClient.SendAsync(httpRequest, cancellationToken).ConfigureAwait(false);
+            var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+
+            this._logger.LogDebug("SOAP response status: {StatusCode}", response.StatusCode);
+
+            if (!response.IsSuccessStatusCode)
+            {
+                this._logger.LogError("Error creating CPL. Status: {StatusCode}, Body: {Body}", response.StatusCode, body);
+                response.EnsureSuccessStatusCode();
+            }
+
+            var parsedResponse = this.ParseCreateCplResponse(body);
+            this._logger.LogInformation("Successfully created CPL with order: {OrderNumber}", request.OrderNumber);
+            return parsedResponse;
+        }
+
+        /// <inheritdoc/>
+        public Task<string> GetCplListAsync(GetCplListRequest request, CancellationToken cancellationToken = default)
+        {
+            ArgumentNullException.ThrowIfNull(request);
+            return this.SendSoapRequestAsync(AgentTraxEndpoint.GetCplList.GetPath(), BuildGetCplListSoapRequest(request), cancellationToken);
+        }
+
+        /// <inheritdoc/>
+        public Task<string> GetCplMetadataAsync(GetCplMetadataRequest request, CancellationToken cancellationToken = default)
+        {
+            ArgumentNullException.ThrowIfNull(request);
+            return this.SendSoapRequestAsync(AgentTraxEndpoint.GetCplMetadata.GetPath(), BuildGetCplMetadataSoapRequest(request), cancellationToken);
+        }
+
+        private static string BuildGetCplListSoapRequest(GetCplListRequest request) => $@"<?xml version=""1.0"" encoding=""utf-8""?>
+            <s:Envelope xmlns:s=""{AgentTraxEndpoint.SoapEnvelopeNamespace.GetPath()}""><s:Body>
+            <GetCPLListRequest xmlns=""{AgentTraxEndpoint.CplManagementNamespace.GetPath()}""><CLUP>{EscapeXml(request.CLUP)}</CLUP>
+            <OnBehalfOfUser>{EscapeXml(request.OnBehalfOfUser)}</OnBehalfOfUser><OrderNumber>{EscapeXml(request.OrderNumber)}</OrderNumber>
+            <StateAbbreviation>{EscapeXml(request.StateAbbreviation)}</StateAbbreviation><UnderwriterShortName>{EscapeXml(request.UnderwriterShortName)}</UnderwriterShortName>
+            </GetCPLListRequest></s:Body></s:Envelope>";
+
+        private static string BuildGetCplMetadataSoapRequest(GetCplMetadataRequest request)
+        {
+            var recipients = string.Concat(request.RecipientTypes.Select(type => $"<a:RecipientType>{EscapeXml(type)}</a:RecipientType>"));
+            var documentId = string.IsNullOrWhiteSpace(request.DocumentId)
+                ? $"<DocumentId i:nil=\"true\" xmlns:i=\"{AgentTraxEndpoint.XmlSchemaInstanceNamespace.GetPath()}\"/>"
+                : $"<DocumentId>{EscapeXml(request.DocumentId)}</DocumentId>";
+            return $@"<?xml version=""1.0"" encoding=""utf-8""?>
+            <s:Envelope xmlns:s=""{AgentTraxEndpoint.SoapEnvelopeNamespace.GetPath()}""><s:Body>
+            <GetCPLMetadataRequest xmlns=""{AgentTraxEndpoint.CplManagementNamespace.GetPath()}"">
+            {documentId}<FormName>{EscapeXml(request.FormName)}</FormName><OnBehalfOfUser>{EscapeXml(request.OnBehalfOfUser)}</OnBehalfOfUser>
+            <RecipientTypes xmlns:a=""{AgentTraxEndpoint.RecipientTypeNamespace.GetPath()}"">{recipients}</RecipientTypes>
+            <StateAbbreviation>{EscapeXml(request.StateAbbreviation)}</StateAbbreviation>
+            </GetCPLMetadataRequest></s:Body></s:Envelope>";
+        }
+
+        private static string EscapeXml(string? value) => System.Security.SecurityElement.Escape(value ?? string.Empty) ?? string.Empty;
+
+        private Task AddUserAuthorizationAsync(HttpRequestMessage request, bool addApiKey, CancellationToken cancellationToken)
+        {
+            request.Options.Set(AgentTraxAuthenticationHandler.UseApiKeyOption, addApiKey);
+            return Task.CompletedTask;
+        }
+
+        private Task AddVendorAuthorizationAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            request.Options.Set(AgentTraxAuthenticationHandler.UseVendorTokenOption, true);
+            return Task.CompletedTask;
+        }
+
+        private async Task<string> SendSoapRequestAsync(string soapAction, string soapBody, CancellationToken cancellationToken)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, this.BuildSoapPath())
+            {
+                Content = new StringContent(soapBody, Encoding.UTF8, "text/xml; charset=utf-8"),
+            };
+            request.Headers.TryAddWithoutValidation("SOAPAction", soapAction);
+            await this.AddVendorAuthorizationAsync(request, cancellationToken).ConfigureAwait(false);
+            using var response = await this._httpClient.SendAsync(request, cancellationToken).ConfigureAwait(false);
+            var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+            if (!response.IsSuccessStatusCode)
+            {
+                this._logger.LogError("AgentTrax SOAP {SoapAction} failed with status {StatusCode}: {Body}", soapAction, response.StatusCode, body);
+                response.EnsureSuccessStatusCode();
+            }
+
+            return body;
+        }
+
+        private string BuildRestPath(string path) => this.BuildEndpointUri(this._options.BaseUrl, path, nameof(this._options.BaseUrl));
+
+        private string BuildSoapPath() => this.BuildEndpointUri(this.GetSoapBaseUrl(), AgentTraxEndpoint.CplSoapService.GetPath(), nameof(this._options.SoapBaseUrl));
+
+        private string BuildRePrintCplSoapRequest(string documentId, string onBehalfOfUser)
+        {
+            var escapedDocumentId = EscapeXml(documentId);
+            var escapedUser = EscapeXml(onBehalfOfUser);
+
+            return $@"<?xml version=""1.0"" encoding=""utf-8""?>
+            <s:Envelope xmlns:s=""{AgentTraxEndpoint.SoapEnvelopeNamespace.GetPath()}"">
+                <s:Body>
+                    <RePrintCPLRequest xmlns=""{
