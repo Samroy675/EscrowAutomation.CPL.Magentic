@@ -1,0 +1,1084 @@
+=================================================
+FILE: src\API\FNF.EscrowAutomation.API.AgentTrax.TestHost\appsettings.Development.json
+=================================================
+
+{
+  "AgentTraxAgent": {
+    "EnableDevTestEndpoints": true,
+    "SmartViewFolder": "\\Documents\\Transmittals\\Website Castle Connect"
+  }
+}
+
+
+
+=================================================
+FILE: src\API\FNF.EscrowAutomation.API.AgentTrax.TestHost\appsettings.json
+=================================================
+
+{
+  "OpenApi": {
+    "Title": "FNF.EscrowAutomation.API.AgentTrax.TestHost",
+    "Versions": [
+      "v1"
+    ],
+    "EnableAuthentication": false
+  }
+}
+
+
+
+=================================================
+FILE: src\API\FNF.EscrowAutomation.API.AgentTrax\appsettings.Development.json
+=================================================
+
+{
+  "AgentTraxAgent": {
+    "SmartViewFolder": "\\Documents\\Transmittals\\Website Castle Connect",
+    "CplDefaults": {
+      "BuyerBorrowerName": "Aileen Villanueva",
+      "BuyerBorrowerStreetAddress": "Buyer/Borrower Street Address-R-608",
+      "BuyerBorrowerCity": "Buyer/Borrower City-R-102",
+      "BuyerBorrowerState": "Buyer/Borrower State-R-122",
+      "BuyerBorrowerZipCode": "Buyer/Borrower Zip Code-R-554",
+      "LoanNumber": "LN-TEST-0001",
+      "PropertyStreetAddress": "123 Main St.,",
+      "PropertyCity": "Clarkesville",
+      "PropertyState": "IL",
+      "PropertyZipCode": "30523",
+      "PropertyCounty": "Habersham",
+      "StateAbbreviation": "IL",
+      "UnderwriterShortName": "CTIC"
+    },
+    "DevTest": {
+      "Enabled": true,
+      "Lender": {
+        "Name": "Bank of America N.A.",
+        "Address1": "P.O. Box 202028",
+        "Address2": "",
+        "City": "Florence",
+        "State": "IL",
+        "Zip": "29502-2028",
+        "ProposedInsuredClause": "and/or United States Department of Agriculture, its respective successors and/or assigns as their interests may appear",
+        "ReferenceNumber": "LN-TEST-0001"
+      },
+      "SettlementAgent": {
+        "Name": "Chicago Title and Trust Company",
+        "Address1": "10 S LaSalle Street Suite 2750",
+        "Address2": "",
+        "City": "Chicago",
+        "State": "IL",
+        "Zip": "60603",
+        "Phone": "",
+        "DbaName": ""
+      }
+    }
+  },
+  "Agents": {
+    "Tools": {
+      "AgentTrax": [ "CreateCpl", "UploadCplToSmartView" ]
+    }
+  },
+  
+  "MagenticMessaging": {
+    "ConnectionString": "Endpoint=sb://localhost;SharedAccessKeyName=RootManageSharedAccessKey;SharedAccessKey=SAS_KEY_VALUE;UseDevelopmentEmulator=true;",
+    "FullyQualifiedNamespace": "",
+    "AutoProvisionTopology": true
+  }
+}
+
+
+
+=================================================
+FILE: src\API\FNF.EscrowAutomation.API.AgentTrax\appsettings.Development.local.json
+=================================================
+
+{
+  "AgentTrax": {
+    "ClientId": "",
+    "ClientSecret": "",
+    "DefaultOnBehalfOfUser": "",
+    "AllowSoapCertificateNameMismatch": true
+  },
+  "SmartView": {
+    "BaseUrl": "https://betaapi.smartviewonline.net",
+    "Authority": "https://login.microsoftonline.com/8a807b9b-02da-47f3-a903-791a42a2285c",
+    "ClientId": "",
+    "ClientSecret": "",
+    "Scope": "",
+    "Email": "",
+    "OcpApimSubscriptionKey": ""
+  },
+  "SoftPro": {
+    "BaseUrl": "https://sps-wp-uat.fnf.com",
+    "SourceSystem": "RPA Bot - DSG",
+    "UserName": "",
+    "Password": ""
+  }
+}
+
+
+=================================================
+FILE: src\API\FNF.EscrowAutomation.API.AgentTrax\appsettings.json
+=================================================
+
+{
+  "ConnectionStrings": {
+    // Template only: replace <SQL_SERVER>; all hosts must use the same database.
+    // Windows authentication; use user secrets or environment variables for SQL credentials.
+    "escrowautomation": "Server=127.0.0.1,14330;User ID=sa;Password=YourStrongPassword!123;TrustServerCertificate=true;Initial Catalog=escrowautomation"
+  },
+  "OpenApi": {
+    "Title": "FNF.EscrowAutomation.API.AgentTrax",
+    "Versions": [
+      "v1"
+    ],
+    "EnableAuthentication": false
+  },
+  "MagenticExecution": {
+    // Restart hosts after mode/provider changes. Keep DispatchMode and TestMode consistent with the orchestrator.
+    // DirectTools: execute owned business tools from named MCP calls; no separate agent-turn LLM is required.
+    // AgentTurns: legacy execute_agent_turn processing; this agent needs its own LLM configuration.
+    // Use exact spelling: omitted or unrecognized DispatchMode values currently fall back to AgentTurns.
+    "DispatchMode": "DirectTools",
+    // false (default): real business clients and potentially real writes. true: synthetic business execution.
+    // true requires Development/Testing and a dedicated test SQL Server database; enable orchestrator test mode too.
+    // Test IDs must start with test- and orders with DUMMY-. HITL approval is synthetic.
+    // Service Bus remains real; use a dedicated test namespace.
+    "TestMode": false
+  },
+  // ToolSelection (LiveLlm or test-only Fixture) and checkpoint-provider settings belong to the orchestrator, not agents.
+  // All hosts must use the same ConnectionStrings:escrowautomation (user secrets or environment).
+  "MagenticState": {
+    "Provider": "SqlServer"
+  },
+  "MagenticMessaging": {
+    "ConnectionString": "Endpoint=sb://your.servicebus.windows.net",
+    "FullyQualifiedNamespace": "Endpoint=sb://your.servicebus.windows.net",
+    "AutoProvisionTopology": true
+  },
+  "AzureOpenAI": {
+    "Endpoint": "https://your-apim.azure-api.net/",
+    "DeploymentName": "gpt-5.4",
+    "ApiKey": "your-key-here"
+  },
+  "AgentTraxAgent": {
+    "SmartViewFolder": "\\Documents\\Transmittals",
+    "EnableDevTestEndpoints": true
+  }
+}
+
+
+
+=================================================
+FILE: src\API\FNF.EscrowAutomation.API.EligibilityValidation\appsettings.json
+=================================================
+
+{
+  "ConnectionStrings": {
+    // Template only: replace <SQL_SERVER>; all hosts must use the same database.
+    // Windows authentication; use user secrets or environment variables for SQL credentials.
+    "escrowautomation": "Server=127.0.0.1,14330;User ID=sa;Password=YourStrongPassword!123;TrustServerCertificate=true;Initial Catalog=escrowautomation"
+  },
+  "OpenApi": {
+    "Title": "FNF.EscrowAutomation.API.EligibilityValidation",
+    "Versions": [
+      "v1"
+    ],
+    "EnableAuthentication": false
+  },
+  "MagenticExecution": {
+    // Restart hosts after mode/provider changes. Keep DispatchMode and TestMode consistent with the orchestrator.
+    // DirectTools: execute owned business tools from named MCP calls; no separate agent-turn LLM is required.
+    // AgentTurns: legacy execute_agent_turn processing; this agent needs its own LLM configuration.
+    // Use exact spelling: omitted or unrecognized DispatchMode values currently fall back to AgentTurns.
+    "DispatchMode": "DirectTools",
+    // false (default): real business clients and potentially real writes. true: synthetic business execution.
+    // true requires Development/Testing and a dedicated test SQL Server database; enable orchestrator test mode too.
+    // Test IDs must start with test- and orders with DUMMY-. HITL approval is synthetic.
+    // Service Bus remains real; use a dedicated test namespace.
+    "TestMode": false
+  },
+  // ToolSelection (LiveLlm or test-only Fixture) and checkpoint-provider settings belong to the orchestrator, not agents.
+  // All hosts must use the same ConnectionStrings:escrowautomation (user secrets or environment).
+  "MagenticState": {
+    "Provider": "SqlServer"
+  },
+  "MagenticMessaging": {
+    "ConnectionString": "Endpoint=sb://localhost;SharedAccessKeyName=RootManageSharedAccessKey;SharedAccessKey=SAS_KEY_VALUE;UseDevelopmentEmulator=true;",
+    "FullyQualifiedNamespace": "Endpoint=sb://localhost;SharedAccessKeyName=RootManageSharedAccessKey;SharedAccessKey=SAS_KEY_VALUE;UseDevelopmentEmulator=true;",
+    "AutoProvisionTopology": true
+  },
+  "AzureOpenAI": {
+    "Endpoint": "https://your-apim.azure-api.net/",
+    "DeploymentName": "gpt-5.4",
+    "ApiKey": "your-key-here"
+  }
+}
+
+
+
+=================================================
+FILE: src\API\FNF.EscrowAutomation.API.EntityExtraction\appsettings.json
+=================================================
+
+{
+  "ConnectionStrings": {
+    // Template only: replace <SQL_SERVER>; all hosts must use the same database.
+    // Windows authentication; use user secrets or environment variables for SQL credentials.
+    "escrowautomation": "Server=127.0.0.1,14330;User ID=sa;Password=YourStrongPassword!123;TrustServerCertificate=true;Initial Catalog=escrowautomation"
+  },
+  "OpenApi": {
+    "Title": "FNF.EscrowAutomation.API.EntityExtraction",
+    "Versions": [
+      "v1"
+    ],
+    "EnableAuthentication": false
+  },
+  "MagenticExecution": {
+    // Restart hosts after mode/provider changes. Keep DispatchMode and TestMode consistent with the orchestrator.
+    // DirectTools: execute owned business tools from named MCP calls; no separate agent-turn LLM is required.
+    // AgentTurns: legacy execute_agent_turn processing; this agent needs its own LLM configuration.
+    // Use exact spelling: omitted or unrecognized DispatchMode values currently fall back to AgentTurns.
+    "DispatchMode": "DirectTools",
+    // false (default): real business clients and potentially real writes. true: synthetic business execution.
+    // true requires Development/Testing and a dedicated test SQL Server database; enable orchestrator test mode too.
+    // Test IDs must start with test- and orders with DUMMY-. HITL approval is synthetic.
+    // Service Bus remains real; use a dedicated test namespace.
+    "TestMode": false
+  },
+  // ToolSelection (LiveLlm or test-only Fixture) and checkpoint-provider settings belong to the orchestrator, not agents.
+  // All hosts must use the same ConnectionStrings:escrowautomation (user secrets or environment).
+  "MagenticState": {
+    "Provider": "SqlServer"
+  },
+  "MagenticMessaging": {
+    "ConnectionString": "Endpoint=sb://localhost;SharedAccessKeyName=RootManageSharedAccessKey;SharedAccessKey=SAS_KEY_VALUE;UseDevelopmentEmulator=true;",
+    "FullyQualifiedNamespace": "Endpoint=sb://localhost;SharedAccessKeyName=RootManageSharedAccessKey;SharedAccessKey=SAS_KEY_VALUE;UseDevelopmentEmulator=true;",
+    "AutoProvisionTopology": true
+  },
+  "AzureOpenAI": {
+    "Endpoint": "https://your-apim.azure-api.net/",
+    "DeploymentName": "gpt-5.4",
+    "ApiKey": "your-key-here"
+  }
+}
+
+
+
+=================================================
+FILE: src\API\FNF.EscrowAutomation.API.HumanInLoop\appsettings.json
+=================================================
+
+{
+  "ConnectionStrings": {
+    // Template only: replace <SQL_SERVER>; all hosts must use the same database.
+    // Windows authentication; use user secrets or environment variables for SQL credentials.
+    "escrowautomation": "Server=127.0.0.1,14330;User ID=sa;Password=YourStrongPassword!123;TrustServerCertificate=true;Initial Catalog=escrowautomation"
+  },
+  "OpenApi": {
+    "Title": "FNF.EscrowAutomation.API.HumanInLoop",
+    "Versions": [
+      "v1"
+    ],
+    "EnableAuthentication": false
+  },
+  "MagenticExecution": {
+    // Restart hosts after mode/provider changes. Keep DispatchMode and TestMode consistent with the orchestrator.
+    // DirectTools: execute owned business tools from named MCP calls; no separate agent-turn LLM is required.
+    // AgentTurns: legacy execute_agent_turn processing; this agent needs its own LLM configuration.
+    // Use exact spelling: omitted or unrecognized DispatchMode values currently fall back to AgentTurns.
+    "DispatchMode": "DirectTools",
+    // false (default): real business clients and potentially real writes. true: synthetic business execution.
+    // true requires Development/Testing and a dedicated test SQL Server database; enable orchestrator test mode too.
+    // Test IDs must start with test- and orders with DUMMY-. HITL approval is synthetic.
+    // Service Bus remains real; use a dedicated test namespace.
+    "TestMode": false
+  },
+  // ToolSelection (LiveLlm or test-only Fixture) and checkpoint-provider settings belong to the orchestrator, not agents.
+  // All hosts must use the same ConnectionStrings:escrowautomation (user secrets or environment).
+  "MagenticState": {
+    "Provider": "SqlServer"
+  },
+  "MagenticMessaging": {
+    "ConnectionString": "Endpoint=sb://localhost;SharedAccessKeyName=RootManageSharedAccessKey;SharedAccessKey=SAS_KEY_VALUE;UseDevelopmentEmulator=true;",
+    "FullyQualifiedNamespace": "Endpoint=sb://localhost;SharedAccessKeyName=RootManageSharedAccessKey;SharedAccessKey=SAS_KEY_VALUE;UseDevelopmentEmulator=true;",
+    "AutoProvisionTopology": true
+  },
+  "AzureOpenAI": {
+    "Endpoint": "https://your-apim.azure-api.net/",
+    "DeploymentName": "gpt-5.4",
+    "ApiKey": "your-key-here"
+  }
+}
+
+
+
+=================================================
+FILE: src\API\FNF.EscrowAutomation.API.IntakeAPI\appsettings.Development.json
+=================================================
+
+{
+  "Logging": {
+    "LogLevel": {
+      "Default": "Information",
+      "Microsoft.AspNetCore": "Warning"
+    }
+  }
+}
+
+
+
+=================================================
+FILE: src\API\FNF.EscrowAutomation.API.IntakeAPI\appsettings.json
+=================================================
+
+{
+  "ApplicationInsights": {
+    "ConnectionString": ""
+  },
+  "Logging": {
+    "LogLevel": {
+      "Default": "Information",
+      "Microsoft": "Error",
+      "Microsoft.AspNetCore": "Error"
+    }
+  },
+  "AllowedHosts": "*",
+  "IntakeExtraction": {
+    "Endpoint": "http://localhost:5301/mcp",
+    "Timeout": "00:02:00"
+  },
+  "OpenApi": {
+    "Title": "FNF.EscrowAutomation.API.MagenticOrchestratorAPI",
+    "Version": "v1"
+  }
+}
+
+
+
+=================================================
+FILE: src\API\FNF.EscrowAutomation.API.MagenticOrchestratorAPI\appsettings.Development.json
+=================================================
+
+{
+  "Logging": {
+    "LogLevel": {
+      "Default": "Information",
+      "Microsoft.AspNetCore": "Warning"
+    }
+  },
+  "SmartView": {
+    "BaseUrl": "https://betaapi.smartviewonline.net",
+    "Authority": "https://login.microsoftonline.com/8a807b9b-02da-47f3-a903-791a42a2285c",
+    "Email": ""
+  },
+  "SoftPro": {
+    "BaseUrl": "https://sps-wp-uat.fnf.com/"
+  },
+  "AgentTrax": {
+    "LenderCpl": {
+      "BaseUrl": "https://la-agency-webapi-qa.fnf.com/",
+      "AuthBaseUrl": "https://authtrtest.fnf.com/",
+      "SoapBaseUrl": "https://cpltest.fnf.com/",
+      "VendorTokenPath": "api/FnfAuthIdentityProvider/GetToken",
+      "UserTokenPath": "o/oauth2/userToken",
+      "CustomerNumberPath": "jacketTrax/api/v2.0/customers",
+      "AgentIdPath": "jacketTrax/api/v2.0/agent",
+      "SoapServicePath": "V3/CPLManagement.svc",
+      "DefaultOnBehalfOfUser": ""
+    },
+    "AgentTraxCplLender": {
+      "BaseUrl": "https://la-agency-webapi-uat.fnf.com/",
+      "JwtTokenEndpoint": "https://authtruat.fnf.com/api/FnfAuthIdentityProvider/GetToken",
+      "UserTokenEndpoint": "https://la-agency-webapi-uat.fnf.com/o/oauth2/userToken",
+      "OnBehalfOfUser": ""
+    }
+  }
+}
+
+
+
+=================================================
+FILE: src\API\FNF.EscrowAutomation.API.MagenticOrchestratorAPI\appsettings.json
+=================================================
+
+{
+  "ConnectionStrings": {
+    // Template only: replace <SQL_SERVER>; all hosts must use the same database.
+    // Windows authentication; use user secrets or environment variables for SQL credentials.
+    "escrowautomation": "Server=127.0.0.1,14330;User ID=sa;Password=YourStrongPassword!123;TrustServerCertificate=true;Initial Catalog=escrowautomation"
+  },
+  "ApplicationInsights": {
+    "ConnectionString": ""
+  },
+  "Logging": {
+    "LogLevel": {
+      "Default": "Information",
+      "Microsoft": "Error",
+      "Microsoft.AspNetCore": "Error"
+    }
+  },
+  "AllowedHosts": "*",
+  "MagenticExecution": {
+    // Restart hosts after changing execution modes or providers. Keep DispatchMode and TestMode consistent across hosts.
+    // DirectTools: orchestrator LLM selects registered business tools from the DB and publishes named MCP calls.
+    // AgentName selects the registry catalog; Instructions takes priority over Metadata.Description for LLM selection.
+    // StepName is a ledger label, not a tool name. Selected tools still require supported deterministic argument bindings.
+    // AgentTurns: legacy manager-led execution; participating agents use their own LLM for execute_agent_turn.
+    // Use exact spelling: omitted or unrecognized DispatchMode values currently fall back to AgentTurns.
+    "DispatchMode": "DirectTools",
+    // false (default): real business clients and potentially real writes. true: synthetic business execution.
+    // true requires Development/Testing, DirectTools, a dedicated test SQL Server database and Xml or TableStorage checkpoints; enable it on agents too.
+    // Test IDs must start with test- and orders with DUMMY-. HITL approval is synthetic, not human authorization.
+    // Service Bus and, with LiveLlm below, model requests remain real. Use a dedicated test namespace.
+    "TestMode": false,
+    // DirectTools orchestrator only. LiveLlm (default): use the configured AzureOpenAI model; failures stop execution.
+    // Fixture: deterministic non-LLM diagnostic selector, allowed only with TestMode=true. No automatic fallback.
+    "ToolSelection": "LiveLlm",
+    "Retry": {
+      // Total execution attempts, including the first; 1 disables automatic execution retry. Allowed: 1-10.
+      // Only explicitly transient failures of read-only, idempotent, non-destructive tools can retry.
+      // Writes, HITL, business rejections, cancellations and uncertain outcomes never retry execution.
+      // Transport redelivery retains the same CallId and does not consume execution attempts.
+      "MaxAttempts": 1,
+      // Initial exponential backoff; allowed 1-60 seconds, capped at 60. Used only when MaxAttempts > 1.
+      "InitialDelaySeconds": 2
+    }
+  },
+  "MagenticRegistry": {
+    // Primary MCP discovery store, independent of workflow/call persistence.
+    // TableStorage: save advertisements by AgentName and read schemas from Azure Tables.
+    // Newer advertisements replace the full tool list and schemas; omitted tools are removed.
+    // Older delayed advertisements are ignored; repeated messages never append registry entries.
+    // State (default when omitted): keep registry records in the configured SQL Server state store.
+    // Use a deployment-specific partition; switching providers does not migrate old registrations.
+    "Provider": "TableStorage",
+    "TableName": "MagenticAgentRegistry",
+    "PartitionKey": "agents"
+  },
+  "MagenticState": {
+    // Durable registrations, workflow ledgers, leases, calls, deduplication records and results.
+    // All hosts must use the same ConnectionStrings:escrowautomation (user secrets or environment).
+    "Provider": "SqlServer"
+  },
+  "MagenticCheckpoints": {
+    // DirectTools orchestrator snapshots only; agents do not need this section. Legacy recovery is unchanged.
+    // TableStorage (default): existing Azure Table connector, configured through TableStorageOptions.
+    // Xml: local XML snapshots; requires Directory in this section. TestMode allows Xml or TableStorage.
+    // The state DB remains authoritative for direct workflow restart; snapshots do not replace the DB.
+    // Switching providers does not migrate existing checkpoints.
+    // Xml example (also change Provider to Xml):
+    // "Directory": "C:\\MagenticTest\\checkpoints",
+    "Provider": "TableStorage"
+  },
+  "MagenticMessaging": {
+    "ConnectionString": "Endpoint=sb://localhost;SharedAccessKeyName=RootManageSharedAccessKey;SharedAccessKey=SAS_KEY_VALUE;UseDevelopmentEmulator=true;",
+    "FullyQualifiedNamespace": "Endpoint=sb://localhost;SharedAccessKeyName=RootManageSharedAccessKey;SharedAccessKey=SAS_KEY_VALUE;UseDevelopmentEmulator=true;",
+    "AutoProvisionTopology": true
+  },
+  "ServiceBusOptions": {
+    "FullyQualifiedNamespace": "",
+    "GraphSubscriptionCommandsTopicName": "",
+    "GraphMailNotificationTopicName": ""
+  },
+  "OpenApi": {
+    "Title": "FNF.EscrowAutomation.API.MagenticOrchestratorAPI",
+    "Versions": [
+      "v1"
+    ]
+  },
+  "TableStorageOptions": {
+    "Endpoint": "https://your.table.core.windows.net/",
+    "ApiKey": "your-api-key",
+    "ConnectionString": "UseDevelopmentStorage=true",
+    "UseAzureCliCredentialOnly": true
+  },
+  "AzureOpenAI": {
+    "Endpoint": "https://your-apim.azure-api.net/",
+    "DeploymentName": "gpt-5.4",
+    "ApiKey": "your-key-here"
+  }
+}
+
+
+=================================================
+FILE: src\API\FNF.EscrowAutomation.API.ManagerAgent\appsettings.json
+=================================================
+
+{
+  "ConnectionStrings": {
+    // Template only: replace <SQL_SERVER>; all hosts must use the same database.
+    // Windows authentication; use user secrets or environment variables for SQL credentials.
+    "escrowautomation": "Server=127.0.0.1,14330;User ID=sa;Password=YourStrongPassword!123;TrustServerCertificate=true;Initial Catalog=escrowautomation"
+  },
+  "OpenApi": {
+    "Title": "FNF.EscrowAutomation.API.ManagerAgent",
+    "Versions": [
+      "v1"
+    ],
+    "EnableAuthentication": false
+  },
+  "MagenticExecution": {
+    // Restart hosts after mode/provider changes. Keep DispatchMode and TestMode consistent with the orchestrator.
+    // DirectTools: execute owned business tools from named MCP calls; no separate agent-turn LLM is required.
+    // AgentTurns: legacy execute_agent_turn processing; this agent needs its own LLM configuration.
+    // Use exact spelling: omitted or unrecognized DispatchMode values currently fall back to AgentTurns.
+    "DispatchMode": "DirectTools",
+    // false (default): real business clients and potentially real writes. true: synthetic business execution.
+    // true requires Development/Testing and a dedicated test SQL Server database; enable orchestrator test mode too.
+    // Test IDs must start with test- and orders with DUMMY-. HITL approval is synthetic.
+    // Service Bus remains real; use a dedicated test namespace.
+    "TestMode": false
+  },
+  // ToolSelection (LiveLlm or test-only Fixture) and checkpoint-provider settings belong to the orchestrator, not agents.
+  // All hosts must use the same ConnectionStrings:escrowautomation (user secrets or environment).
+  "MagenticState": {
+    "Provider": "SqlServer"
+  },
+  "MagenticMessaging": {
+    "ConnectionString": "Endpoint=sb://localhost;SharedAccessKeyName=RootManageSharedAccessKey;SharedAccessKey=SAS_KEY_VALUE;UseDevelopmentEmulator=true;",
+    "FullyQualifiedNamespace": "Endpoint=sb://localhost;SharedAccessKeyName=RootManageSharedAccessKey;SharedAccessKey=SAS_KEY_VALUE;UseDevelopmentEmulator=true;",
+    "AutoProvisionTopology": true
+  },
+  "AzureOpenAI": {
+    "Endpoint": "https://your-apim.azure-api.net/",
+    "DeploymentName": "gpt-5.4",
+    "ApiKey": "your-key-here"
+  }
+}
+
+
+
+=================================================
+FILE: src\API\FNF.EscrowAutomation.API.Notification\appsettings.json
+=================================================
+
+{
+  "ConnectionStrings": {
+    // Template only: replace <SQL_SERVER>; all hosts must use the same database.
+    // Windows authentication; use user secrets or environment variables for SQL credentials.
+    "escrowautomation": "Server=127.0.0.1,14330;User ID=sa;Password=YourStrongPassword!123;TrustServerCertificate=true;Initial Catalog=escrowautomation"
+  },
+  "OpenApi": {
+    "Title": "FNF.EscrowAutomation.API.Notification",
+    "Versions": [
+      "v1"
+    ],
+    "EnableAuthentication": false
+  },
+  "MagenticExecution": {
+    // Restart hosts after mode/provider changes. Keep DispatchMode and TestMode consistent with the orchestrator.
+    // DirectTools: execute owned business tools from named MCP calls; no separate agent-turn LLM is required.
+    // AgentTurns: legacy execute_agent_turn processing; this agent needs its own LLM configuration.
+    // Use exact spelling: omitted or unrecognized DispatchMode values currently fall back to AgentTurns.
+    "DispatchMode": "DirectTools",
+    // false (default): real business clients and potentially real writes. true: synthetic business execution.
+    // true requires Development/Testing and a dedicated test SQL Server database; enable orchestrator test mode too.
+    // Test IDs must start with test- and orders with DUMMY-. HITL approval is synthetic.
+    // Service Bus remains real; use a dedicated test namespace.
+    "TestMode": false
+  },
+  // ToolSelection (LiveLlm or test-only Fixture) and checkpoint-provider settings belong to the orchestrator, not agents.
+  // All hosts must use the same ConnectionStrings:escrowautomation (user secrets or environment).
+  "MagenticState": {
+    "Provider": "SqlServer"
+  },
+  "MagenticMessaging": {
+    "ConnectionString": "Endpoint=sb://localhost;SharedAccessKeyName=RootManageSharedAccessKey;SharedAccessKey=SAS_KEY_VALUE;UseDevelopmentEmulator=true;",
+    "FullyQualifiedNamespace": "Endpoint=sb://localhost;SharedAccessKeyName=RootManageSharedAccessKey;SharedAccessKey=SAS_KEY_VALUE;UseDevelopmentEmulator=true;",
+    "AutoProvisionTopology": true
+  },
+  "AzureOpenAI": {
+    "Endpoint": "https://your-apim.azure-api.net/",
+    "DeploymentName": "gpt-5.4",
+    "ApiKey": "your-key-here"
+  }
+}
+
+
+
+=================================================
+FILE: src\API\FNF.EscrowAutomation.API.Rpa\appsettings.json
+=================================================
+
+{
+  "ConnectionStrings": {
+    // Template only: replace <SQL_SERVER>; all hosts must use the same database.
+    // Windows authentication; use user secrets or environment variables for SQL credentials.
+    "escrowautomation": "Server=127.0.0.1,14330;User ID=sa;Password=YourStrongPassword!123;TrustServerCertificate=true;Initial Catalog=escrowautomation"
+  },
+  "OpenApi": {
+    "Title": "FNF.EscrowAutomation.API.Rpa",
+    "Versions": [
+      "v1"
+    ],
+    "EnableAuthentication": false
+  },
+  "RpaQueue": {
+    "TokenEndpoint": "",
+    "QueueEndpoint": {
+      "CPL": {
+        "CT IL Lombard": ""
+      },
+      "StartSecure": {
+        "CT IL Lombard": ""
+      }
+    },
+    "Scope": "",
+    "ClientId": "",
+    "ClientSecret": ""
+  },
+  "MagenticExecution": {
+    // Restart hosts after mode/provider changes. Keep DispatchMode and TestMode consistent with the orchestrator.
+    // DirectTools: execute owned business tools from named MCP calls; no separate agent-turn LLM is required.
+    // AgentTurns: legacy execute_agent_turn processing; this agent needs its own LLM configuration.
+    // Use exact spelling: omitted or unrecognized DispatchMode values currently fall back to AgentTurns.
+    "DispatchMode": "DirectTools",
+    // false (default): real business clients and potentially real writes. true: synthetic business execution.
+    // true requires Development/Testing and a dedicated test SQL Server database; enable orchestrator test mode too.
+    // Test IDs must start with test- and orders with DUMMY-. HITL approval is synthetic.
+    // Service Bus remains real; use a dedicated test namespace.
+    "TestMode": false
+  },
+  // ToolSelection (LiveLlm or test-only Fixture) and checkpoint-provider settings belong to the orchestrator, not agents.
+  // All hosts must use the same ConnectionStrings:escrowautomation (user secrets or environment).
+  "MagenticState": {
+    "Provider": "SqlServer"
+  },
+  "MagenticMessaging": {
+    "ConnectionString": "Endpoint=sb://localhost;SharedAccessKeyName=RootManageSharedAccessKey;SharedAccessKey=SAS_KEY_VALUE;UseDevelopmentEmulator=true;",
+    "FullyQualifiedNamespace": "Endpoint=sb://localhost;SharedAccessKeyName=RootManageSharedAccessKey;SharedAccessKey=SAS_KEY_VALUE;UseDevelopmentEmulator=true;",
+    "AutoProvisionTopology": true
+  },
+  "AzureOpenAI": {
+    "Endpoint": "https://your-apim.azure-api.net/",
+    "DeploymentName": "gpt-5.4",
+    "ApiKey": "your-key-here"
+  }
+}
+
+
+
+=================================================
+FILE: src\API\FNF.EscrowAutomation.API.SmartView\appsettings.Development.json
+=================================================
+
+{
+  "Logging": {
+    "LogLevel": {
+      "Default": "Information",
+      "Microsoft.AspNetCore": "Warning"
+    }
+  },
+  "SmartView": {
+    "BaseUrl": "https://betaapi.smartviewonline.net",
+    "Authority": "https://login.microsoftonline.com/8a807b9b-02da-47f3-a903-791a42a2285c",
+    "Email": ""
+  }
+}
+
+
+
+=================================================
+FILE: src\API\FNF.EscrowAutomation.API.SmartView\appsettings.json
+=================================================
+
+{
+  "ConnectionStrings": {
+    // Template only: replace <SQL_SERVER>; all hosts must use the same database.
+    // Windows authentication; use user secrets or environment variables for SQL credentials.
+    "escrowautomation": "Server=127.0.0.1,14330;User ID=sa;Password=YourStrongPassword!123;TrustServerCertificate=true;Initial Catalog=escrowautomation"
+  },
+  "OpenApi": {
+    "Title": "FNF.EscrowAutomation.API.SmartView",
+    "Versions": [
+      "v1"
+    ],
+    "EnableAuthentication": false
+  },
+  "MagenticExecution": {
+    // Restart hosts after mode/provider changes. Keep DispatchMode and TestMode consistent with the orchestrator.
+    // DirectTools: execute owned business tools from named MCP calls; no separate agent-turn LLM is required.
+    // AgentTurns: legacy execute_agent_turn processing; this agent needs its own LLM configuration.
+    // Use exact spelling: omitted or unrecognized DispatchMode values currently fall back to AgentTurns.
+    "DispatchMode": "DirectTools",
+    // false (default): real business clients and potentially real writes. true: synthetic business execution.
+    // true requires Development/Testing and a dedicated test SQL Server database; enable orchestrator test mode too.
+    // Test IDs must start with test- and orders with DUMMY-. HITL approval is synthetic.
+    // Service Bus remains real; use a dedicated test namespace.
+    "TestMode": false
+  },
+  // ToolSelection (LiveLlm or test-only Fixture) and checkpoint-provider settings belong to the orchestrator, not agents.
+  // All hosts must use the same ConnectionStrings:escrowautomation (user secrets or environment).
+  "MagenticState": {
+    "Provider": "SqlServer"
+  },
+  // Set EmailConnector:BaseUrl (user secrets/environment) to the Email Connector base URL; required by MarkEmailRequestComplete (POST api/emails/status, no authentication).
+  // Blob downloads use the BlobStorageOptions section (Endpoint or ConnectionString), as in the EntityExtraction API.
+  "EmailConnector": {},
+  "MagenticMessaging": {
+    "ConnectionString": "Endpoint=sb://localhost;SharedAccessKeyName=RootManageSharedAccessKey;SharedAccessKey=SAS_KEY_VALUE;UseDevelopmentEmulator=true;",
+    "FullyQualifiedNamespace": "Endpoint=sb://localhost;SharedAccessKeyName=RootManageSharedAccessKey;SharedAccessKey=SAS_KEY_VALUE;UseDevelopmentEmulator=true;",
+    "AutoProvisionTopology": true
+  },
+  "AzureOpenAI": {
+    "Endpoint": "https://your-apim.azure-api.net/",
+    "DeploymentName": "gpt-5.4",
+    "ApiKey": "your-key-here"
+  }
+}
+
+
+
+=================================================
+FILE: src\API\FNF.EscrowAutomation.API.SoftPro\appsettings.Development.json
+=================================================
+
+{
+  "SoftPro": {
+    "BaseUrl": "https://sps-wp-uat.fnf.com/"
+  }
+}
+
+
+
+=================================================
+FILE: src\API\FNF.EscrowAutomation.API.SoftPro\appsettings.json
+=================================================
+
+{
+  "ConnectionStrings": {
+    // Template only: replace <SQL_SERVER>; all hosts must use the same database.
+    // Windows authentication; use user secrets or environment variables for SQL credentials.
+    "escrowautomation": "Server=127.0.0.1,14330;User ID=sa;Password=YourStrongPassword!123;TrustServerCertificate=true;Initial Catalog=escrowautomation"
+  },
+  "OpenApi": {
+    "Title": "FNF.EscrowAutomation.API.SoftPro",
+    "Versions": [
+      "v1"
+    ],
+    "EnableAuthentication": false
+  },
+  "MagenticExecution": {
+    // Restart hosts after mode/provider changes. Keep DispatchMode and TestMode consistent with the orchestrator.
+    // DirectTools: execute owned business tools from named MCP calls; no separate agent-turn LLM is required.
+    // AgentTurns: legacy execute_agent_turn processing; this agent needs its own LLM configuration.
+    // Use exact spelling: omitted or unrecognized DispatchMode values currently fall back to AgentTurns.
+    "DispatchMode": "DirectTools",
+    // false (default): real business clients and potentially real writes. true: synthetic business execution.
+    // true requires Development/Testing and a dedicated test SQL Server database; enable orchestrator test mode too.
+    // Test IDs must start with test- and orders with DUMMY-. HITL approval is synthetic.
+    // Service Bus remains real; use a dedicated test namespace.
+    "TestMode": false
+  },
+  // ToolSelection (LiveLlm or test-only Fixture) and checkpoint-provider settings belong to the orchestrator, not agents.
+  // All hosts must use the same ConnectionStrings:escrowautomation (user secrets or environment).
+  "MagenticState": {
+    "Provider": "SqlServer"
+  },
+  "MagenticMessaging": {
+    "ConnectionString": "Endpoint=sb://localhost;SharedAccessKeyName=RootManageSharedAccessKey;SharedAccessKey=SAS_KEY_VALUE;UseDevelopmentEmulator=true;",
+    "FullyQualifiedNamespace": "Endpoint=sb://localhost;SharedAccessKeyName=RootManageSharedAccessKey;SharedAccessKey=SAS_KEY_VALUE;UseDevelopmentEmulator=true;",
+    "AutoProvisionTopology": true
+  },
+  "AzureOpenAI": {
+    "Endpoint": "https://your-apim.azure-api.net/",
+    "DeploymentName": "gpt-5.4",
+    "ApiKey": "your-key-here"
+  }
+}
+
+
+
+=================================================
+FILE: src\API\FNF.EscrowAutomation.API.UI\appsettings.Development.json
+=================================================
+
+{
+  "Logging": {
+    "LogLevel": {
+      "Default": "Information",
+      "Microsoft.AspNetCore": "Warning"
+    }
+  }
+}
+
+
+
+=================================================
+FILE: src\API\FNF.EscrowAutomation.API.UI\appsettings.json
+=================================================
+
+{
+  "ConnectionStrings": {
+    // Template only: replace <SQL_SERVER>; all hosts must use the same database.
+    // Windows authentication; use user secrets or environment variables for SQL credentials.
+    "escrowautomation": "Server=127.0.0.1,14330;User ID=sa;Password=YourStrongPassword!123;TrustServerCertificate=true;Initial Catalog=escrowautomation"
+  },
+  "Logging": {
+    "LogLevel": {
+      "Default": "Information",
+      "Microsoft.AspNetCore": "Warning"
+    }
+  },
+  "OpenApi": {
+    "Title": "FNF Escrow Automation API",
+    "Version": "v1"
+  }
+}
+
+
+
+=================================================
+FILE: src\API\FNF.EscrowAutomation.API.Validation\appsettings.json
+=================================================
+
+{
+  "ConnectionStrings": {
+    // Template only: replace <SQL_SERVER>; all hosts must use the same database.
+    // Windows authentication; use user secrets or environment variables for SQL credentials.
+    "escrowautomation": "Server=127.0.0.1,14330;User ID=sa;Password=YourStrongPassword!123;TrustServerCertificate=true;Initial Catalog=escrowautomation"
+  },
+  "OpenApi": {
+    "Title": "FNF.EscrowAutomation.API.Validation",
+    "Versions": [
+      "v1"
+    ],
+    "EnableAuthentication": false
+  },
+  "MagenticExecution": {
+    // Restart hosts after mode/provider changes. Keep DispatchMode and TestMode consistent with the orchestrator.
+    // DirectTools: execute owned business tools from named MCP calls; no separate agent-turn LLM is required.
+    // AgentTurns: legacy execute_agent_turn processing; this agent needs its own LLM configuration.
+    // Use exact spelling: omitted or unrecognized DispatchMode values currently fall back to AgentTurns.
+    "DispatchMode": "DirectTools",
+    // false (default): real business clients and potentially real writes. true: synthetic business execution.
+    // true requires Development/Testing and a dedicated test SQL Server database; enable orchestrator test mode too.
+    // Test IDs must start with test- and orders with DUMMY-. HITL approval is synthetic.
+    // Service Bus remains real; use a dedicated test namespace.
+    "TestMode": false
+  },
+  // ToolSelection (LiveLlm or test-only Fixture) and checkpoint-provider settings belong to the orchestrator, not agents.
+  // All hosts must use the same ConnectionStrings:escrowautomation (user secrets or environment).
+  "MagenticState": {
+    "Provider": "SqlServer"
+  },
+  "MagenticMessaging": {
+    "ConnectionString": "Endpoint=sb://localhost;SharedAccessKeyName=RootManageSharedAccessKey;SharedAccessKey=SAS_KEY_VALUE;UseDevelopmentEmulator=true;",
+    "FullyQualifiedNamespace": "Endpoint=sb://localhost;SharedAccessKeyName=RootManageSharedAccessKey;SharedAccessKey=SAS_KEY_VALUE;UseDevelopmentEmulator=true;",
+    "AutoProvisionTopology": true
+  },
+  "AzureOpenAI": {
+    "Endpoint": "https://your-apim.azure-api.net/",
+    "DeploymentName": "gpt-5.4",
+    "ApiKey": "your-key-here"
+  }
+}
+
+
+
+=================================================
+FILE: src\Aspire\FNF.EscrowAutomation.Aspire\FNF.EscrowAutomation.Aspire.AppHost\appsettings.Development.json
+=================================================
+
+{
+  "Logging": {
+    "LogLevel": {
+      "Default": "Information",
+      "Microsoft.AspNetCore": "Warning"
+    }
+  }
+}
+
+
+
+=================================================
+FILE: src\Aspire\FNF.EscrowAutomation.Aspire\FNF.EscrowAutomation.Aspire.AppHost\appsettings.json
+=================================================
+
+{
+  "Logging": {
+    "LogLevel": {
+      "Default": "Information",
+      "Microsoft.AspNetCore": "Warning",
+      "Aspire.Hosting.Dcp": "Warning"
+    }
+  }
+}
+
+workflowconfig.json
+
+[
+  {
+    "Process": "CPL",
+    "Office": "CT IL Lombard",
+    "RequestPayload": {
+      "FullSetRequests": {
+        "AgentConfig": [
+          {
+            "StepName": "HumanInLoop",
+            "AgentName": "HumanInLoop",
+            "Metadata": {
+              "Description": "Sends Extracted entities to HITL UI for approval or rejection",
+              "Version": "1.0.0",
+              "LastUpdated": "2026-09-01"
+            },
+            "Instructions": "Send extracted entities to HITL UI for approval or rejection",
+            "SortOrder": 0,
+            "Required": false
+          },
+          {
+            "StepName": "CheckDistributionStatus",
+            "AgentName": "SmartView",
+            "Metadata": {
+              "Description": "Check requested document distribution status in SmartView",
+              "Version": "1.0.0",
+              "LastUpdated": "2026-10-19"
+            },
+            "Instructions": "Check distribution status",
+            "SortOrder": 1,
+            "Required": false
+          },
+          {
+            "StepName": "SPSOrderRead",
+            "AgentName": "SPS",
+            "Metadata": {
+              "Description": "SPS Agent is responsible to fetch order from SPS system and it can also update order data in SPS system",
+              "Version": "1.0.0",
+              "LastUpdated": "2026-09-01"
+            },
+            "SortOrder": 2,
+            "Instructions": "Read SPS Order",
+            "Required": false
+          },
+          {
+            "StepName": "ExecuteValidation",
+            "AgentName": "Validation",
+            "Metadata": {
+              "Description": "Validates the extracted entities.",
+              "Version": "1.0.0",
+              "LastUpdated": "2026-09-01"
+            },
+            "Instructions": "Retrieve the SPS order, validate it against the Approved Request Data, persist the decision and return the decision object. Stop and escalate on any Business Exception",
+            "SortOrder": 3,
+            "Required": "false"
+          },
+          {
+            "StepName": "SPSOrderUpdate",
+            "AgentName": "SPS",
+            "Metadata": {
+              "Description": "SPS Agent is responsible to fetch order from SPS system and it can also update order data in SPS system",
+              "Version": "1.0.0",
+              "LastUpdated": "2026-09-01"
+            },
+            "SortOrder": 4,
+            "Instructions": "Apply only the items classified PermittedUpdate in the validation decision (field and newValue). Make no other change to the SPS order",
+            "Required": "false"
+          },
+          {
+            "StepName": "ExecuteInvariantCheck",
+            "AgentName": "Validation",
+            "Metadata": {
+              "Description": "Read-only post-update check that SPS hard-stop fields are unchanged.",
+              "Version": "1.0.0",
+              "LastUpdated": "2026-10-16"
+            },
+            "Instructions": "Run the post-update invariant check using the decisionId from the validation decision. Stop on any difference",
+            "SortOrder": 5,
+            "Required": "false"
+          },
+          {
+            "StepName": "WireDocumentGeneration",
+            "AgentName": "WireDocumentGeneration",
+            "Metadata": {
+              "Description": "Generates wire documents.",
+              "Version": "1.0.0",
+              "LastUpdated": "2026-09-01"
+            },
+            "Instructions": "Generate wire documents",
+            "SortOrder": 8,
+            "Required": "false"
+          },
+          {
+            "StepName": "SmartViewWireUpload",
+            "AgentName": "SmartViewWireUpload",
+            "Metadata": {
+              "Description": "Uploads wire output to SmartView.",
+              "Version": "1.0.0",
+              "LastUpdated": "2026-09-01"
+            },
+            "Instructions": "Upload wire output to SmartView",
+            "SortOrder": 9,
+            "Required": "false"
+          },
+          {
+            "StepName": "CreateCpl",
+            "AgentName": "AgentTrax",
+            "Metadata": {
+              "Description": "Creates the lender CPL in AgentTrax.",
+              "Version": "1.0.0",
+              "LastUpdated": "2026-10-16"
+            },
+            "Instructions": "Create the lender CPL in AgentTrax",
+            "SortOrder": 0,
+            "Required": true
+          },
+          {
+            "StepName": "UploadCplToSmartView",
+            "AgentName": "AgentTrax",
+            "Metadata": {
+              "Description": "Uploads the generated CPL to SmartView.",
+              "Version": "1.0.0",
+              "LastUpdated": "2026-10-16"
+            },
+            "Instructions": "Upload the generated CPL to SmartView",
+            "SortOrder": 1,
+            "Required": true
+          },
+          {
+            "StepName": "FedExPackageRegistration",
+            "AgentName": "FedExPackageRegistration",
+            "Metadata": {
+              "Description": "Registers FedEx packages.",
+              "Version": "1.0.0",
+              "LastUpdated": "2026-09-01"
+            },
+            "Instructions": "Register FedEx packages",
+            "SortOrder": 10,
+            "SortOrder": 11,
+            "Required": "false"
+          },
+          {
+            "StepName": "UpsPackageRegistration",
+            "AgentName": "UpsPackageRegistration",
+            "Metadata": {
+              "Description": "Registers UPS packages.",
+              "Version": "1.0.0",
+              "LastUpdated": "2026-09-01"
+            },
+            "Instructions": "Register UPS packages",
+            "SortOrder": 11,
+            "SortOrder": 12,
+            "Required": false
+          },
+          {
+            "StepName": "RpaWorkItemSubmission",
+            "AgentName": "Rpa",
+            "Metadata": {
+              "Description": "Submits approved work items to the RPA queue.",
+              "Version": "1.0.0",
+              "LastUpdated": "2026-09-01"
+            },
+            "Instructions": "Submit approved work to the RPA queue when directed by the workflow.",
+            "SortOrder": 12,
+            "SortOrder": 13,
+            "Required": false
+          }
+        ]
+      }
+    }
+  }
+]
+
+
+
