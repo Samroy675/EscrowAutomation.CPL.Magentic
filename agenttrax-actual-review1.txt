@@ -7609,231 +7609,166 @@ namespace FNF.EscrowAutomation.Agents.SmartView.Tests
 FILE: unittests\FNF.EscrowAutomation.API.AgentTrax.Tests\AgentTraxApiTests.cs
 =================================================
 
-using FNF.EscrowAutomation.Agents.AgentTrax.Tools;
-using FNF.EscrowAutomation.Common.EscrowDb.Repositories;
-using FNF.EscrowAutomation.Connectors.AgentTrax;
-using FNF.EscrowAutomation.Connectors.AgentTrax.Models.Options;
-using FNF.EscrowAutomation.Connectors.AgentTrax.Services;
-using FNF.EscrowAutomation.Connectors.AzureKeyVault.Services;
-using FNF.EscrowAutomation.Services.AgentTrax.Services;
-using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Hosting;
-using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
-using ModelContextProtocol.Client;
-using ModelContextProtocol.Server;
-using Moq;
-using Xunit;
+// <copyright file="AgentTraxDocumentRepository.cs" company="FNF">
+// Copyright (c) FNF. All rights reserved.
+// </copyright>
 
-namespace FNF.EscrowAutomation.API.AgentTrax.Tests;
+namespace FNF.EscrowAutomation.Common.EscrowDb.Repositories;
 
-public sealed class AgentTraxApiTests
+using FNF.EscrowAutomation.Common.EscrowDb.DatabaseContext;
+using FNF.EscrowAutomation.Common.EscrowDb.DatabaseContext.DBEntities;
+using Microsoft.EntityFrameworkCore;
+
+/// <summary>Persists the AgentTrax CPL documents and their SmartView upload outcomes.</summary>
+public sealed class AgentTraxDocumentRepository : SqlBaseRepository<AgentTraxDocument>, IAgentTraxDocumentRepository
 {
-    [Fact]
-    public async Task McpEndpoint_ListsProductionCplTools()
+    private readonly EscrowAutomationDbContext _dbContext;
+
+    /// <summary>Initializes a new instance of the <see cref="AgentTraxDocumentRepository"/> class.</summary>
+    /// <param name="dbContext">The database context used by the repository.</param>
+    public AgentTraxDocumentRepository(EscrowAutomationDbContext dbContext)
+        : base(dbContext)
     {
-        await using var host = await AgentTraxMcpHost.StartAsync().ConfigureAwait(true);
-        var transport = new HttpClientTransport(new HttpClientTransportOptions
+        this._dbContext = dbContext;
+    }
+
+    /// <inheritdoc />
+    public async Task AddDocumentsAsync(IReadOnlyCollection<AgentTraxDocument> documents, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(documents);
+        if (documents.Count == 0)
         {
-            Endpoint = new Uri(host.Endpoint),
-            Name = nameof(AgentTraxApiTests),
-        });
-        await using var transportDisposer = transport.ConfigureAwait(false);
-        var client = await McpClient.CreateAsync(transport).ConfigureAwait(true);
-        await using var clientDisposer = client.ConfigureAwait(false);
-
-        var tools = await client.ListToolsAsync().ConfigureAwait(true);
-        var toolNames = tools.Select(tool => tool.Name).OrderBy(name => name, StringComparer.Ordinal).ToArray();
-
-        Assert.Equal(new[] { "CreateCpl", "UploadCplToSmartView" }, toolNames);
-    }
-
-    [Fact]
-    public void ConnectorLoadsMissingCredentialsFromKeyVault()
-    {
-        var keyVault = new Mock<IKeyVaultSecretService>(MockBehavior.Strict);
-        keyVault
-            .Setup(service => service.GetSecretValueAsync("AgentTrax-ClientId", It.IsAny<CancellationToken>()))
-            .ReturnsAsync("key-vault-client-id");
-        keyVault
-            .Setup(service => service.GetSecretValueAsync("AgentTrax-ClientSecret", It.IsAny<CancellationToken>()))
-            .ReturnsAsync("key-vault-client-secret");
-
-        using var provider = CreateConnectorProvider(keyVault.Object, new Dictionary<string, string?>());
-        var options = provider.GetRequiredService<IOptions<AgentTraxOptions>>().Value;
-
-        Assert.Equal("key-vault-client-id", options.ClientId);
-        Assert.Equal("key-vault-client-secret", options.ClientSecret);
-        keyVault.VerifyAll();
-    }
-
-    [Fact]
-    public void ConnectorConfigurationTakesPrecedenceOverKeyVault()
-    {
-        var keyVault = new Mock<IKeyVaultSecretService>(MockBehavior.Strict);
-        var settings = new Dictionary<string, string?>
-        {
-            ["AgentTrax:ClientId"] = "configured-client-id",
-            ["AgentTrax:ClientSecret"] = "configured-client-secret",
-        };
-
-        using var provider = CreateConnectorProvider(keyVault.Object, settings);
-        var options = provider.GetRequiredService<IOptions<AgentTraxOptions>>().Value;
-
-        Assert.Equal("configured-client-id", options.ClientId);
-        Assert.Equal("configured-client-secret", options.ClientSecret);
-        keyVault.Verify(service => service.GetSecretValueAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
-    }
-
-    private static ServiceProvider CreateConnectorProvider(IKeyVaultSecretService keyVault, IDictionary<string, string?> settings)
-    {
-        var configuration = new ConfigurationBuilder()
-            .AddInMemoryCollection(settings)
-            .Build();
-        var services = new ServiceCollection();
-        services.AddSingleton(keyVault);
-        services.AddAgentTraxConnector(configuration);
-        return services.BuildServiceProvider();
-    }
-
-    private sealed class AgentTraxMcpHost(WebApplication app, string endpoint) : IAsyncDisposable
-    {
-        public string Endpoint { get; } = endpoint;
-
-        public static async Task<AgentTraxMcpHost> StartAsync()
-        {
-            var builder = WebApplication.CreateBuilder();
-            builder.Logging.ClearProviders();
-            builder.WebHost.UseUrls("http://127.0.0.1:0");
-            builder.Services.AddSingleton(Mock.Of<IAgentTraxServices>());
-            builder.Services.AddSingleton(Mock.Of<ICplRequestBuilder>());
-            builder.Services.AddSingleton(Mock.Of<IAgentTraxDocumentRepository>());
-            builder.Services.Configure<AgentTraxAgentOptions>(_ => { });
-            builder.Services.AddMcpServer().WithHttpTransport().WithTools<AgentTraxTools>();
-            var app = builder.Build();
-            app.MapMcp("/mcp");
-            await app.StartAsync().ConfigureAwait(true);
-            return new AgentTraxMcpHost(app, app.Urls.First().TrimEnd('/') + "/mcp");
+            return;
         }
 
-        public async ValueTask DisposeAsync()
+        foreach (var document in documents)
         {
-            await app.StopAsync().ConfigureAwait(true);
-            await app.DisposeAsync().ConfigureAwait(false);
-        }
-    }
-}
-
-
-
-=================================================
-FILE: unittests\FNF.EscrowAutomation.API.AgentTrax.Tests\AgentTraxLenderClauseTests.cs
-=================================================
-
-using System.Text.Json;
-using FNF.EscrowAutomation.Connectors.AgentTrax.Models.DTOs.AgentTrax;
-using FNF.EscrowAutomation.Connectors.AgentTrax.Models.Options;
-using FNF.EscrowAutomation.Connectors.AgentTrax.Services;
-using FNF.EscrowAutomation.Connectors.SoftPro.Models.DTOs;
-using FNF.EscrowAutomation.Services.AgentTrax.Services;
-using FNF.EscrowAutomation.Services.SoftPro.Services;
-using Microsoft.Extensions.Logging.Abstractions;
-using Microsoft.Extensions.Options;
-using Moq;
-using Xunit;
-
-namespace FNF.EscrowAutomation.API.AgentTrax.Tests;
-
-public sealed class AgentTraxLenderClauseTests
-{
-    private const string DefaultLenderClause = "and/or its successors and/or assigns as their interests may appear";
-
-    [Fact]
-    public async Task CplRequestBuilder_MapsLenderProposedInsuredClause()
-    {
-        var softProService = new Mock<ISoftProService>();
-        using var document = JsonDocument.Parse("""{"OrderData":{"Lenders":[{"Name":"Example Bank","ProposedInsuredClause":"Example Bank, its successors and assigns"}]}}""");
-        softProService
-            .Setup(service => service.GetOrderDetailsAsync(It.IsAny<OrderRequestDto>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new SoftProOrderResponseDto(document.RootElement.Clone()));
-
-        var builder = new CplRequestBuilder(softProService.Object, NullLogger<CplRequestBuilder>.Instance);
-
-        var request = await builder.BuildAsync("order-123");
-
-        Assert.Equal("Example Bank, its successors and assigns", request.LenderProposedClause);
-    }
-
-    [Theory]
-    [InlineData("Example Bank, its successors and assigns", "Example Bank, its successors and assigns")]
-    [InlineData(null, DefaultLenderClause)]
-    [InlineData("", DefaultLenderClause)]
-    [InlineData("   ", DefaultLenderClause)]
-    public async Task CreateCplAsync_UsesProposedClauseOrDefault(string? proposedClause, string expectedClause)
-    {
-        var connector = new Mock<IAgentTraxConnector>();
-        connector
-            .Setup(service => service.GetStatesAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Array.Empty<GetStatesResponse>());
-        connector
-            .Setup(service => service.GetCPLAgentsAsync("IL", It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new[]
+            if (document.OrchestrationId == Guid.Empty)
             {
-                new CplAgentsResponse
-                {
-                    AgentNumber = "agent-1",
-                    AgentStatus = "ACTIVE",
-                    AgentContractLiabilityAmount = 500000,
-                    CustomerBusinessName = "Settlement Company",
-                    LocationAddress1 = "100 Main Street",
-                    LocationCity = "Chicago",
-                    LocationStateCode = "IL",
-                    LocationZipCode = "60601",
-                    UnderwriterCode = "CTIC",
-                },
-            });
+                throw new ArgumentException("An orchestration ID is required.", nameof(documents));
+            }
 
-        CreateLenderCplRequest? capturedRequest = null;
-        connector
-            .Setup(service => service.CreateLenderCplAsync(It.IsAny<CreateLenderCplRequest>(), It.IsAny<CancellationToken>()))
-            .Callback<CreateLenderCplRequest, CancellationToken>((request, _) => capturedRequest = request)
-            .ReturnsAsync((CreateLenderCplResponse?)null);
+            if (document.AgentTraxDocumentId == Guid.Empty)
+            {
+                document.AgentTraxDocumentId = Guid.NewGuid();
+            }
 
-        var services = new AgentTraxServices(
-            connector.Object,
-            Options.Create(new AgentTraxOptions { DefaultOnBehalfOfUser = "agent@example.com" }));
+            if (document.CreatedAt == default)
+            {
+                document.CreatedAt = DateTimeOffset.UtcNow;
+            }
+        }
 
-        await services.CreateCplAsync(CreateRequest(proposedClause));
-
-        var lenderClause = Assert.Single(capturedRequest!.FormFields, field => field.Name == "[Lender Clause]");
-        Assert.Equal(expectedClause, lenderClause.Value);
+        await this._dbContext.AgentTraxDocuments.AddRangeAsync(documents, cancellationToken).ConfigureAwait(false);
+        await this.SaveAsync(cancellationToken).ConfigureAwait(false);
     }
 
-    private static CplCreationRequest CreateRequest(string? proposedClause) => new()
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<AgentTraxDocument>> GetSuccessfulDocumentsAsync(
+        Guid orchestrationId,
+        string orderNumber,
+        IReadOnlyCollection<long> documentIds,
+        CancellationToken cancellationToken = default)
     {
-        OrderNumber = "order-123",
-        BuyerBorrowerName = "Buyer",
-        LenderName = "Example Bank",
-        LenderAddress1 = "1 Lender Street",
-        LenderCity = "Chicago",
-        LenderState = "IL",
-        LenderZipCode = "60601",
-        LenderProposedClause = proposedClause,
-        PropertyStreetAddress = "1 Main Street",
-        PropertyCity = "Chicago",
-        PropertyState = "IL",
-        PropertyZipCode = "60601",
-        PropertyCounty = "Cook",
-        SettlementAgentName = "Settlement Company",
-        SettlementAgentAddress1 = "100 Main Street",
-        SettlementAgentCity = "Chicago",
-        SettlementAgentState = "IL",
-        SettlementAgentZipCode = "60601",
-        StateAbbreviation = "IL",
-        UnderwriterShortName = "CTIC",
-    };
+        ArgumentException.ThrowIfNullOrWhiteSpace(orderNumber);
+        ArgumentNullException.ThrowIfNull(documentIds);
+        if (documentIds.Count == 0)
+        {
+            return Array.Empty<AgentTraxDocument>();
+        }
+
+        var ids = documentIds.Select(id => (long?)id).ToList();
+        return await this._dbContext.AgentTraxDocuments
+            .AsNoTracking()
+            .Where(item => item.OrchestrationId == orchestrationId
+                && item.OrderNumber == orderNumber
+                && item.IsSuccess
+                && ids.Contains(item.DocumentId))
+            .OrderByDescending(item => item.CreatedAt)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
+    public async Task<long?> GetSmartViewOrderIdAsync(IReadOnlyCollection<Guid> agentTraxDocumentIds, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(agentTraxDocumentIds);
+        if (agentTraxDocumentIds.Count == 0)
+        {
+            return null;
+        }
+
+        return await this._dbContext.AgentTraxDocsSmartViewUploads
+            .AsNoTracking()
+            .Where(item => agentTraxDocumentIds.Contains(item.AgentTraxDocumentId) && item.SmartViewOrderId != null)
+            .OrderByDescending(item => item.CreatedAt)
+            .Select(item => item.SmartViewOrderId)
+            .FirstOrDefaultAsync(cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
+    public async Task SaveSmartViewUploadsAsync(IReadOnlyCollection<AgentTraxDocsSmartViewUpload> uploads, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(uploads);
+        if (uploads.Count == 0)
+        {
+            return;
+        }
+
+        var documentIds = uploads.Select(upload => upload.AgentTraxDocumentId).Distinct().ToList();
+        var failedRows = await this._dbContext.AgentTraxDocsSmartViewUploads
+            .Where(item => documentIds.Contains(item.AgentTraxDocumentId) && !item.IsSuccess)
+            .OrderByDescending(item => item.CreatedAt)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        var now = DateTimeOffset.UtcNow;
+        foreach (var upload in uploads)
+        {
+            // A retry reuses the previous failed row of the same document instead of adding another one.
+            var existing = failedRows.FirstOrDefault(item => item.AgentTraxDocumentId == upload.AgentTraxDocumentId);
+            if (existing is null)
+            {
+                if (upload.SmartViewUploadId == Guid.Empty)
+                {
+                    upload.SmartViewUploadId = Guid.NewGuid();
+                }
+
+                upload.CreatedAt = now;
+                this._dbContext.AgentTraxDocsSmartViewUploads.Add(upload);
+                continue;
+            }
+
+            failedRows.Remove(existing);
+            existing.SmartViewOrderId = upload.SmartViewOrderId ?? existing.SmartViewOrderId;
+            existing.SmartViewDocumentGuid = upload.SmartViewDocumentGuid;
+            existing.SmartViewFileName = upload.SmartViewFileName;
+            existing.SmartViewPath = upload.SmartViewPath;
+            existing.IsSuccess = upload.IsSuccess;
+            existing.ErrorCode = upload.ErrorCode;
+            existing.ErrorMessage = upload.ErrorMessage;
+            existing.CreatedAt = now;
+        }
+
+        await this.SaveAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    // A failed SaveChanges (for example the OrchestrationId foreign key when the orchestration row does not exist) leaves the
+    // rejected rows tracked as Added; the next SaveChanges on the same scoped context would try to insert them again and fail
+    // too. Clear the tracker so one failed write cannot poison the later writes of the same request.
+    private async Task SaveAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            await this._dbContext.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch
+        {
+            this._dbContext.ChangeTracker.Clear();
+            throw;
+        }
+    }
 }
 
 
@@ -14732,7 +14667,7 @@ namespace FNF.EscrowAutomation.Agents.AgentTrax
     public static class ServiceCollectionExtensions
     {
         /// <summary>
-        /// Adds the AgentTrax agent factory and its tools. The AgentTraxAgentOptions binding is done in the API host (Program.cs).
+        /// Adds the AgentTrax agent factory and its tools. The options and the services the tools use are registered by AddAgentTraxService.
         /// </summary>
         /// <param name="services">The service collection.</param>
         /// <returns>The updated service collection.</returns>
@@ -15213,6 +15148,166 @@ namespace FNF.EscrowAutomation.Agents.Validation
 
 
 =================================================
+FILE: src\API\FNF.EscrowAutomation.API.AgentTrax\DevTestEndpoints.cs
+=================================================
+
+// <copyright file="DevTestEndpoints.cs" company="FNF">
+// Copyright (c) FNF. All rights reserved.
+// </copyright>
+
+namespace FNF.EscrowAutomation.API.AgentTrax
+{
+    using FNF.EscrowAutomation.Agents.AgentTrax.Tools;
+    using Microsoft.AspNetCore.Builder;
+    using Microsoft.AspNetCore.Http;
+    using Microsoft.AspNetCore.Routing;
+    using Microsoft.Extensions.Configuration;
+    using Microsoft.Extensions.Hosting;
+
+    /// <summary>
+    /// LOCAL TESTING ONLY - delete this file and the MapAgentTraxDevTestEndpoints call in Program.cs before the PR.
+    /// Calls the real CreateCpl and UploadCplToSmartView tools directly, without the orchestrator. Mapped only when the
+    /// environment is Development and AgentTraxAgent:EnableDevTestEndpoints is true.
+    /// </summary>
+    public static class DevTestEndpoints
+    {
+        private const string EnableFlag = "AgentTraxAgent:EnableDevTestEndpoints";
+
+        /// <summary>Maps the dev-only test endpoints under /dev/agenttrax.</summary>
+        /// <param name="app">The web application.</param>
+        /// <returns>The same application instance, to allow chaining.</returns>
+        internal static WebApplication MapAgentTraxDevTestEndpoints(this WebApplication app)
+        {
+            ArgumentNullException.ThrowIfNull(app);
+            if (!app.Environment.IsDevelopment() || !app.Configuration.GetValue<bool>(EnableFlag))
+            {
+                return app;
+            }
+
+            var group = app.MapGroup("/dev/agenttrax").WithTags("AgentTrax local test (Development only)");
+
+            group.MapGet("/sample", () => Results.Json(new
+            {
+                createCpl = new DevCreateCplRequest("<SPS order number>"),
+                uploadCpl = new DevUploadCplRequest("<SPS order number>", new[] { "<document id returned by create-cpl>" }),
+            }));
+
+            // Tool 1: CreateCpl. Reads the order from SPS and creates a REAL CPL in the configured AgentTrax environment.
+            group.MapPost("/create-cpl", async (DevCreateCplRequest request, AgentTraxTools tools, CancellationToken cancellationToken) =>
+            {
+                try
+                {
+                    ArgumentException.ThrowIfNullOrWhiteSpace(request.OrderNumber);
+                    var result = await tools.CreateCpl(
+                        OrchestrationIdOrTest(request.OrchestrationId),
+                        request.OrderNumber,
+                        request.RequestedDocuments ?? new[] { "CPL" },
+                        request.RemainingDocuments,
+                        cancellationToken).ConfigureAwait(false);
+                    return Results.Ok(result);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    return Fail(ex);
+                }
+            }).WithName("AgentTraxTestCreateCpl");
+
+            // Tool 2: UploadCplToSmartView. Downloads each CPL from AgentTrax by document id and uploads it to SmartView.
+            group.MapPost("/upload-cpl", async (DevUploadCplRequest request, AgentTraxTools tools, CancellationToken cancellationToken) =>
+            {
+                try
+                {
+                    ArgumentException.ThrowIfNullOrWhiteSpace(request.OrderNumber);
+                    var result = await tools.UploadCplToSmartView(
+                        OrchestrationIdOrTest(request.OrchestrationId),
+                        request.OrderNumber,
+                        request.DocumentIds ?? Array.Empty<string>(),
+                        cancellationToken).ConfigureAwait(false);
+                    return Results.Ok(result);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    return Fail(ex);
+                }
+            }).WithName("AgentTraxTestUploadCpl");
+
+            // Both tools in the order the agent calls them: CreateCpl, then UploadCplToSmartView with the returned document ids.
+            group.MapPost("/create-and-upload", async (DevCreateCplRequest request, AgentTraxTools tools, CancellationToken cancellationToken) =>
+            {
+                try
+                {
+                    ArgumentException.ThrowIfNullOrWhiteSpace(request.OrderNumber);
+                    var orchestrationId = OrchestrationIdOrTest(request.OrchestrationId);
+                    var created = await tools.CreateCpl(
+                        orchestrationId,
+                        request.OrderNumber,
+                        request.RequestedDocuments ?? new[] { "CPL" },
+                        request.RemainingDocuments,
+                        cancellationToken).ConfigureAwait(false);
+                    var uploaded = await tools.UploadCplToSmartView(
+                        orchestrationId,
+                        request.OrderNumber,
+                        created.Letters.Select(letter => letter.DocumentId).ToArray(),
+                        cancellationToken).ConfigureAwait(false);
+                    return Results.Ok(new { created, uploaded });
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    return Fail(ex);
+                }
+            }).WithName("AgentTraxTestCreateAndUpload");
+
+            return app;
+        }
+
+        // Rows are written to the DB only for the id of an existing OrchestrationExecutionDetail (GUID). Without one a non-GUID id is used and nothing is persisted.
+        internal static string OrchestrationIdOrTest(string? orchestrationId)
+            => string.IsNullOrWhiteSpace(orchestrationId) ? $"test-{Guid.NewGuid():N}" : orchestrationId;
+
+        private static IResult Fail(Exception exception)
+        {
+            var status = 500;
+            for (var current = exception; current is not null; current = current.InnerException)
+            {
+                if (current is HttpRequestException { StatusCode: { } upstream })
+                {
+                    status = (int)upstream;
+                    break;
+                }
+
+                if (current is ArgumentException)
+                {
+                    status = 400;
+                }
+            }
+
+            return Results.Problem(title: exception.GetType().Name, detail: exception.Message, statusCode: status);
+        }
+    }
+
+#pragma warning disable SA1201 // Elements should be documented
+    /// <summary>Request body of the dev create-cpl and create-and-upload endpoints.</summary>
+    /// <param name="OrderNumber">The SPS order number; the CPL payload is read from SPS.</param>
+    /// <param name="OrchestrationId">Optional existing OrchestrationExecutionDetail id (GUID); outcome rows are only saved for a real id.</param>
+    /// <param name="RequestedDocuments">Requested documents; defaults to CPL.</param>
+    /// <param name="RemainingDocuments">Optional documents still missing from SmartView; omit to skip that check.</param>
+    internal sealed record DevCreateCplRequest(
+        string OrderNumber,
+        string? OrchestrationId = null,
+        string[]? RequestedDocuments = null,
+        string[]? RemainingDocuments = null);
+
+    /// <summary>Request body of the dev upload-cpl endpoint.</summary>
+    /// <param name="OrderNumber">The order number; it must exist in SmartView.</param>
+    /// <param name="DocumentIds">The AgentTrax document ids returned by create-cpl.</param>
+    /// <param name="OrchestrationId">Optional existing OrchestrationExecutionDetail id (GUID); outcome rows are only saved for a real id.</param>
+    internal sealed record DevUploadCplRequest(string OrderNumber, string[]? DocumentIds, string? OrchestrationId = null);
+#pragma warning restore SA1201 // Elements should be documented
+}
+
+
+
+=================================================
 FILE: src\API\FNF.EscrowAutomation.API.AgentTrax\Program.cs
 =================================================
 
@@ -15222,35 +15317,25 @@ FILE: src\API\FNF.EscrowAutomation.API.AgentTrax\Program.cs
 
 using FNF.EscrowAutomation.Agents.AgentTrax;
 using FNF.EscrowAutomation.Agents.AgentTrax.Tools;
+using FNF.EscrowAutomation.API.AgentTrax;
 using FNF.EscrowAutomation.Aspire.ServiceDefaults;
 using FNF.EscrowAutomation.Aspire.ServiceDefaults.Models;
 using FNF.EscrowAutomation.Common.AgentHost;
 using FNF.EscrowAutomation.Connectors.AgentTrax;
-using FNF.EscrowAutomation.Connectors.AzureBlobStorage;
-using FNF.EscrowAutomation.Connectors.SmartView;
-using FNF.EscrowAutomation.Connectors.SoftPro;
 using FNF.EscrowAutomation.Services.AgentTrax;
-using FNF.EscrowAutomation.Services.SmartView;
-using FNF.EscrowAutomation.Services.SoftPro.Services;
 
 var openApiOptions = new OpenApiOptions { Title = "FNF.EscrowAutomation.API.AgentTrax" };
 
 // The host name MUST equal WorkflowAgentKey.AgentTrax, AgentTraxAgentFactory.Key and AgentName in workflow-config.json.
-// CreateCpl reads the order from SPS itself (ICplRequestBuilder), so the SoftPro connector and ISoftProService are registered here; the SoftPro section must be configured on this host.
+// SoftPro, SmartView and Blob registrations come with AddAgentTraxService (CreateCpl reads the order from SPS; the upload goes to SmartView).
 await AgentHostApplication.RunAsync<AgentTraxTools>(
     args,
     "AgentTrax",
     (services, configuration) =>
     {
-        services.Configure<AgentTraxAgentOptions>(configuration.GetSection(AgentTraxAgentOptions.SectionName));
         services.AddAgentTraxAgent();
         services.AddAgentTraxConnector(configuration);
         services.AddAgentTraxService(configuration);
-        services.AddAzureBlobStorage(configuration);
-        services.AddSmartViewConnector(configuration);
-        services.AddSmartViewService(configuration);
-        services.AddSoftProConnector(configuration);
-        services.AddScoped<ISoftProService, SoftProService>();
     },
     builder =>
     {
@@ -15260,6 +15345,9 @@ await AgentHostApplication.RunAsync<AgentTraxTools>(
     app =>
     {
         app.MapScalarEndpoints(openApiOptions);
+
+        // LOCAL TESTING ONLY (remove before the PR): no-op unless Development and AgentTraxAgent:EnableDevTestEndpoints=true.
+        app.MapAgentTraxDevTestEndpoints();
     }).ConfigureAwait(false);
 
 
@@ -24669,7 +24757,13 @@ FILE: src\Services\FNF.EscrowAutomation.Services.AgentTrax\ServiceExtensions.cs
 // Copyright (c) FNF. All rights reserved.
 // </copyright>
 
+using FNF.EscrowAutomation.Connectors.AzureBlobStorage;
+using FNF.EscrowAutomation.Connectors.SmartView;
+using FNF.EscrowAutomation.Connectors.SoftPro;
+using FNF.EscrowAutomation.Services.AgentTrax.Models;
 using FNF.EscrowAutomation.Services.AgentTrax.Services;
+using FNF.EscrowAutomation.Services.SmartView;
+using FNF.EscrowAutomation.Services.SoftPro;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -24681,7 +24775,7 @@ namespace FNF.EscrowAutomation.Services.AgentTrax
     public static class ServiceExtensions
     {
         /// <summary>
-        /// Registers the AgentTrax service with the specified service collection and configuration.
+        /// Registers the AgentTrax services, their options and the SoftPro and SmartView services they depend on.
         /// </summary>
         /// <param name="services">The service collection to which the AgentTrax service will be added.</param>
         /// <param name="configuration">The configuration used to configure the AgentTrax service.</param>
@@ -24691,10 +24785,18 @@ namespace FNF.EscrowAutomation.Services.AgentTrax
             ArgumentNullException.ThrowIfNull(services);
             ArgumentNullException.ThrowIfNull(configuration);
 
-            services.AddScoped<IAgentTraxServices, AgentTraxServices>();
+            services.Configure<AgentTraxAgentOptions>(configuration.GetSection(AgentTraxAgentOptions.SectionName));
 
-            // Reads the order from SPS and maps it to the CreateCPL request; needs ISoftProService registered by the host.
+            // CPL data is read from SPS and the letter is published to SmartView, so both are registered with the AgentTrax services.
+            services.AddSoftProConnector(configuration);
+            services.AddSoftProService(configuration);
+            services.AddAzureBlobStorage(configuration);
+            services.AddSmartViewConnector(configuration);
+            services.AddSmartViewService(configuration);
+
+            services.AddScoped<IAgentTraxService, AgentTraxService>();
             services.AddScoped<ICplRequestBuilder, CplRequestBuilder>();
+            services.AddScoped<ICplDocumentService, CplDocumentService>();
 
             return services;
         }
@@ -27403,77 +27505,6 @@ namespace FNF.EscrowAutomation.Agents.AgentTrax.Prompts
 
 
 =================================================
-FILE: src\Agents\FNF.EscrowAutomation.Agents.AgentTrax\Tools\AgentTraxAgentOptions.cs
-=================================================
-
-// <copyright file="AgentTraxAgentOptions.cs" company="FNF">
-// Copyright (c) FNF. All rights reserved.
-// </copyright>
-
-namespace FNF.EscrowAutomation.Agents.AgentTrax.Tools
-{
-    /// <summary>
-    /// Options of the AgentTrax agent. Bound from the AgentTraxAgent configuration section.
-    /// </summary>
-    public sealed class AgentTraxAgentOptions
-    {
-        /// <summary>The configuration section name.</summary>
-        public const string SectionName = "AgentTraxAgent";
-
-        /// <summary>Gets or sets the SmartView folder the CPL is uploaded to Documents > Transmittals.</summary>
-        public string SmartViewFolder { get; set; } = "\\Documents\\Transmittals";
-
-        /// <summary>Gets or sets the standard CPL payload values (everything except lender / settlement agent).</summary>
-        public CplDefaultsOptions CplDefaults { get; set; } = new();
-    }
-
-    /// <summary>Standard CPL payload values.</summary>
-    public sealed class CplDefaultsOptions
-    {
-        /// <summary>Gets or sets the buyer/borrower name.</summary>
-        public string BuyerBorrowerName { get; set; } = string.Empty;
-
-        /// <summary>Gets or sets the buyer/borrower street address.</summary>
-        public string BuyerBorrowerStreetAddress { get; set; } = string.Empty;
-
-        /// <summary>Gets or sets the buyer/borrower city.</summary>
-        public string BuyerBorrowerCity { get; set; } = string.Empty;
-
-        /// <summary>Gets or sets the buyer/borrower state.</summary>
-        public string BuyerBorrowerState { get; set; } = string.Empty;
-
-        /// <summary>Gets or sets the buyer/borrower ZIP code.</summary>
-        public string BuyerBorrowerZipCode { get; set; } = string.Empty;
-
-        /// <summary>Gets or sets the loan number.</summary>
-        public string LoanNumber { get; set; } = string.Empty;
-
-        /// <summary>Gets or sets the property street address.</summary>
-        public string PropertyStreetAddress { get; set; } = string.Empty;
-
-        /// <summary>Gets or sets the property city.</summary>
-        public string PropertyCity { get; set; } = string.Empty;
-
-        /// <summary>Gets or sets the property state.</summary>
-        public string PropertyState { get; set; } = string.Empty;
-
-        /// <summary>Gets or sets the property ZIP code.</summary>
-        public string PropertyZipCode { get; set; } = string.Empty;
-
-        /// <summary>Gets or sets the property county.</summary>
-        public string PropertyCounty { get; set; } = string.Empty;
-
-        /// <summary>Gets or sets the state abbreviation used to select the CPL agent.</summary>
-        public string StateAbbreviation { get; set; } = string.Empty;
-
-        /// <summary>Gets or sets the underwriter short name used to select the CPL agent.</summary>
-        public string UnderwriterShortName { get; set; } = string.Empty;
-    }
-}
-
-
-
-=================================================
 FILE: src\Agents\FNF.EscrowAutomation.Agents.AgentTrax\Tools\AgentTraxTools.cs
 =================================================
 
@@ -27484,104 +27515,32 @@ FILE: src\Agents\FNF.EscrowAutomation.Agents.AgentTrax\Tools\AgentTraxTools.cs
 namespace FNF.EscrowAutomation.Agents.AgentTrax.Tools
 {
     using System.ComponentModel;
-    using System.Globalization;
-    using System.Text;
-    using FNF.EscrowAutomation.Common.EscrowDb.DatabaseContext.DBEntities;
-    using FNF.EscrowAutomation.Common.EscrowDb.Repositories;
-    using FNF.EscrowAutomation.Connectors.AgentTrax.Models.DTOs.AgentTrax;
-    using FNF.EscrowAutomation.Connectors.SmartView.Models.DTOs;
+    using FNF.EscrowAutomation.Services.AgentTrax.Models;
     using FNF.EscrowAutomation.Services.AgentTrax.Services;
-    using FNF.EscrowAutomation.Services.SmartView.Services;
-    using Microsoft.Extensions.DependencyInjection;
-    using Microsoft.Extensions.Logging;
-    using Microsoft.Extensions.Options;
 
     /// <summary>
     /// Provides the AgentTrax agent tools: CreateCpl generates the lender CPL in AgentTrax, UploadCplToSmartView publishes it to SmartView.
-    /// The PDF is not stored anywhere between the two calls (the upload tool downloads it again from AgentTrax by document id);
-    /// only the outcome of each call is written to the AgentTraxDocuments and AgentTraxDocsSmartViewUpload tables.
     /// </summary>
-    /// <param name="cplService">AgentTrax Lender CPL wrapper service.</param>
-    /// <param name="cplRequestBuilder">Builds the CPL request from SPS order data.</param>
-    /// <param name="serviceProvider">Service provider; the SmartView service is resolved only when the upload tool runs, so CreateCpl works without SmartView configuration.</param>
-    /// <param name="documentRepository">Persists the CreateCpl and SmartView upload outcomes.</param>
-    /// <param name="options">The AgentTrax agent options.</param>
-    /// <param name="logger">The logger.</param>
+    /// <param name="cplDocumentService">The service that creates, uploads and records the CPL.</param>
     [ModelContextProtocol.Server.McpServerToolType]
-    public sealed class AgentTraxTools(
-        IAgentTraxServices cplService,
-        ICplRequestBuilder cplRequestBuilder,
-        IServiceProvider serviceProvider,
-        IAgentTraxDocumentRepository documentRepository,
-        IOptions<AgentTraxAgentOptions> options,
-        ILogger<AgentTraxTools> logger)
+    public sealed class AgentTraxTools(ICplDocumentService cplDocumentService)
     {
-        private const int MaxErrorMessageLength = 2000;
-        private const int MaxNameLength = 500;
-
         /// <summary>Creates the lender CPL for an order in AgentTrax.</summary>
         /// <param name="orchestrationId">The orchestration identifier.</param>
         /// <param name="orderNumber">The order number.</param>
+        /// <param name="requestedDocuments">The requested documents from the intake request.</param>
+        /// <param name="remainingDocuments">The documents still missing from the SmartView distribution check.</param>
         /// <param name="cancellationToken">The cancellation token.</param>
         /// <returns>The generated letter references.</returns>
         [ModelContextProtocol.Server.McpServerTool(Name = "CreateCpl", Destructive = true, OpenWorld = true, UseStructuredContent = true)]
-        [Description("Create the lender Closing Protection Letter (CPL) in AgentTrax for the order. The order data (buyer, lender, property, loan, settlement agent) is read from SPS by this tool and the CLUP comes from the matching AgentTrax CPL agent. Creates the CPL only when CPL is among the requested documents and has not already been distributed; skips otherwise. Returns the generated document ids. Not idempotent: call once per order.")]
-        public async Task<CplGenerationResult> CreateCpl(
+        [Description("Create the lender CPL in AgentTrax for the order and return the generated document ids.")]
+        public Task<CplGenerationResult> CreateCpl(
             [Description("Orchestration identifier (GUID)")] string orchestrationId,
             [Description("Order number")] string orderNumber,
             [Description("Requested documents from the intake request; CPL is created only when it is listed")] IReadOnlyList<string> requestedDocuments,
             [Description("Documents still missing from the SmartView distribution check; omit when no check ran")] IReadOnlyList<string>? remainingDocuments = null,
             CancellationToken cancellationToken = default)
-        {
-            ArgumentException.ThrowIfNullOrWhiteSpace(orchestrationId);
-            ArgumentException.ThrowIfNullOrWhiteSpace(orderNumber);
-            ArgumentNullException.ThrowIfNull(requestedDocuments);
-            cancellationToken.ThrowIfCancellationRequested();
-
-            using var scope = logger.BeginScope("{OrchestrationId} {OrderNumber}", orchestrationId, orderNumber);
-
-            // CPL creation is not idempotent: only create it when CPL was requested and is still missing from SmartView.
-            if (!ContainsCpl(requestedDocuments))
-            {
-                logger.LogInformation("CPL creation skipped: CPL was not requested");
-                return new CplGenerationResult(orchestrationId, orderNumber, 0, Array.Empty<CplLetterSummary>(), "CPL creation skipped: CPL was not requested.", true);
-            }
-
-            if (remainingDocuments is not null && !ContainsCpl(remainingDocuments))
-            {
-                logger.LogInformation("CPL creation skipped: CPL was already distributed");
-                return new CplGenerationResult(orchestrationId, orderNumber, 0, Array.Empty<CplLetterSummary>(), "CPL creation skipped: CPL was already distributed.", true);
-            }
-
-            try
-            {
-                // 1. Read the SPS order and map its data to the CPL request.
-                var request = await cplRequestBuilder.BuildAsync(orderNumber, cancellationToken).ConfigureAwait(false);
-
-                // 2. Validate the request, match the CPL agent, and build the form fields in the service layer.
-                var response = await cplService.CreateCplAsync(request, cancellationToken).ConfigureAwait(false);
-
-                // AgentTrax answers 200 OK with an empty letter list when the CPL agent/form does not match; treat that as a failure.
-                var letters = response?.CplLetters ?? new List<CplLetter>();
-                if (letters.Count == 0)
-                {
-                    throw new InvalidOperationException($"AgentTrax returned no CPL letters for order {orderNumber}.");
-                }
-
-                var summaries = letters.Select(l => new CplLetterSummary(l.DocumentId, l.Name, l.RecipientType)).ToList();
-                logger.LogInformation("CPL created with {LetterCount} letter(s)", summaries.Count);
-
-                // 3. One AgentTraxDocuments row per letter. The letter content is dropped on purpose: only ids and names are stored.
-                await this.PersistCreatedLettersAsync(orchestrationId, orderNumber, summaries, cancellationToken).ConfigureAwait(false);
-
-                return new CplGenerationResult(orchestrationId, orderNumber, summaries.Count, summaries, "CPL created in AgentTrax.");
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                await this.PersistCreateFailureAsync(orchestrationId, orderNumber, ex).ConfigureAwait(false);
-                throw;
-            }
-        }
+            => cplDocumentService.CreateCplAsync(orchestrationId, orderNumber, requestedDocuments, remainingDocuments, cancellationToken);
 
         /// <summary>Downloads the generated CPL from AgentTrax and uploads it to the order's SmartView folder.</summary>
         /// <param name="orchestrationId">The orchestration identifier.</param>
@@ -27590,419 +27549,14 @@ namespace FNF.EscrowAutomation.Agents.AgentTrax.Tools
         /// <param name="cancellationToken">The cancellation token.</param>
         /// <returns>The documents added in SmartView.</returns>
         [ModelContextProtocol.Server.McpServerTool(Name = "UploadCplToSmartView", Destructive = false, Idempotent = false, OpenWorld = true, UseStructuredContent = true)]
-        [Description("Upload the generated CPL to the SmartView folder of the order. Takes the document ids returned by CreateCpl, downloads each CPL from AgentTrax and uploads it to SmartView. Call once per order after CreateCpl succeeded.")]
-        public async Task<CplUploadResult> UploadCplToSmartView(
+        [Description("Download the generated CPL from AgentTrax and upload it to the order's SmartView Transmittals folder.")]
+        public Task<CplUploadResult> UploadCplToSmartView(
             [Description("Orchestration identifier (GUID)")] string orchestrationId,
             [Description("Order number")] string orderNumber,
             [Description("AgentTrax document ids returned by CreateCpl")] string[] documentIds,
             CancellationToken cancellationToken = default)
-        {
-            ArgumentException.ThrowIfNullOrWhiteSpace(orchestrationId);
-            ArgumentException.ThrowIfNullOrWhiteSpace(orderNumber);
-            ArgumentNullException.ThrowIfNull(documentIds);
-
-            var ids = documentIds.Where(id => !string.IsNullOrWhiteSpace(id)).Select(id => id.Trim()).Distinct(StringComparer.Ordinal).ToList();
-            if (ids.Count == 0)
-            {
-                // CreateCpl skipped (not requested or already distributed), so there is nothing to upload.
-                logger.LogInformation("CPL upload skipped: no CPL document ids for {OrderNumber}", orderNumber);
-                return new CplUploadResult(orchestrationId, orderNumber, string.Empty, Array.Empty<SmartViewDocumentSummary>(), "CPL upload skipped: no CPL was created.", true);
-            }
-
-            cancellationToken.ThrowIfCancellationRequested();
-
-            using var scope = logger.BeginScope("{OrchestrationId} {OrderNumber}", orchestrationId, orderNumber);
-
-            // The AgentTraxDocuments rows written by CreateCpl; the upload rows reference them. Empty when the orchestration id is not a GUID or the DB is unavailable.
-            var documentRows = await this.LoadDocumentRowsAsync(orchestrationId, orderNumber, ids, cancellationToken).ConfigureAwait(false);
-            long? resolvedOrderId = null;
-
-            try
-            {
-                var smartViewService = serviceProvider.GetRequiredService<ISmartViewService>();
-
-                // 1. SmartView does not accept the SPS order number on the upload API: search the order first and use the SmartView order id.
-                //    A retry reuses the order id recorded by the earlier attempt instead of searching again.
-                var reusedOrderId = await this.TryDbAsync(
-                    () => documentRepository.GetSmartViewOrderIdAsync(documentRows.Values.Select(r => r.AgentTraxDocumentId).ToList(), cancellationToken),
-                    null,
-                    "read the SmartView order id of an earlier attempt").ConfigureAwait(false);
-
-                string smartViewOrderId;
-                if (reusedOrderId is { } reused)
-                {
-                    smartViewOrderId = reused.ToString(CultureInfo.InvariantCulture);
-                    resolvedOrderId = reused;
-                    logger.LogInformation("Reusing SmartView order id {SmartViewOrderId} from the earlier upload attempt for {OrderNumber}", smartViewOrderId, orderNumber);
-                }
-                else
-                {
-                    var search = await smartViewService.SearchOrdersAsync(orderNumber, 10, 0, cancellationToken).ConfigureAwait(false);
-                    var orders = (search?.Orders ?? new List<OrderSearchItem>())
-                        .Where(o => string.Equals(o.ProductionOrderId?.Trim(), orderNumber.Trim(), StringComparison.OrdinalIgnoreCase))
-                        .ToList();
-
-                    // SmartView can return duplicate rows for the same production order. The API response order is the service's
-                    // canonical ordering, so use its first exact match and never fall back to a different production order.
-                    var order = orders.FirstOrDefault()
-                        ?? throw new InvalidOperationException($"The SmartView order search returned no exact order for {orderNumber}.");
-
-                    if (orders.Count > 1)
-                    {
-                        logger.LogWarning(
-                            "SmartView returned {MatchCount} rows for production order {OrderNumber}; using order id {SmartViewOrderId} from the first exact match",
-                            orders.Count,
-                            orderNumber,
-                            order.Id);
-                    }
-
-                    smartViewOrderId = order.Id.ToString(CultureInfo.InvariantCulture);
-                    resolvedOrderId = order.Id;
-                    logger.LogInformation("SmartView order resolved for {OrderNumber}: {SmartViewOrderId}", orderNumber, smartViewOrderId);
-                }
-
-                var folder = options.Value.SmartViewFolder;
-                var streams = new List<MemoryStream>();
-                try
-                {
-                    // 2. Download each CPL from AgentTrax and decode it (AgentTrax returns the PDF base64 encoded).
-                    var files = new List<DocumentUploadFile>();
-                    foreach (var id in ids)
-                    {
-                        var reprint = await cplService.RePrintCplAsync(id, cancellationToken).ConfigureAwait(false);
-                        var letter = reprint?.CplLetter ?? throw new InvalidOperationException($"AgentTrax returned no CPL for document {id}.");
-                        var stream = new MemoryStream(DecodePdf(letter.Content, id));
-                        streams.Add(stream);
-                        files.Add(new DocumentUploadFile(RequireFileName(letter, id), "application/pdf", stream));
-                    }
-
-                    // 3. Upload to the SmartView folder. Success is only reported when SmartView confirms every document.
-                    var upload = await smartViewService.UploadDocumentsAsync(smartViewOrderId, folder, files, cancellationToken).ConfigureAwait(false);
-                    var added = upload?.DocumentsAdded ?? new List<DocumentAddedDto>();
-                    if (added.Count != files.Count || added.Any(d => string.IsNullOrWhiteSpace(d.Guid) && d.Id <= 0))
-                    {
-                        throw new InvalidOperationException($"SmartView confirmed {added.Count} of {files.Count} CPL document(s) for order {orderNumber}.");
-                    }
-
-                    logger.LogInformation("CPL uploaded to SmartView: {DocumentCount} document(s)", added.Count);
-
-                    // 4. One AgentTraxDocsSmartViewUpload row per document.
-                    await this.PersistUploadSuccessAsync(documentRows, ids, resolvedOrderId, added, folder, cancellationToken).ConfigureAwait(false);
-
-                    var documents = added.Select(d => new SmartViewDocumentSummary(d.Guid ?? string.Empty, d.Path ?? folder, d.Name ?? string.Empty)).ToList();
-                    return new CplUploadResult(orchestrationId, orderNumber, smartViewOrderId, documents, "CPL uploaded to SmartView.");
-                }
-                finally
-                {
-                    // The document is transient: release it as soon as the upload is done.
-                    foreach (var stream in streams)
-                    {
-                        await stream.DisposeAsync().ConfigureAwait(false);
-                    }
-                }
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                await this.PersistUploadFailureAsync(documentRows, resolvedOrderId, ex).ConfigureAwait(false);
-                throw;
-            }
-        }
-
-        // Error code of a failed call: the HTTP status when an upstream call failed with one, 400 for bad input, 500 otherwise.
-        private static int ResolveErrorCode(Exception exception)
-        {
-            for (var current = exception; current is not null; current = current.InnerException)
-            {
-                if (current is HttpRequestException { StatusCode: { } status })
-                {
-                    return (int)status;
-                }
-            }
-
-            return exception is ArgumentException ? 400 : 500;
-        }
-
-        private static string? Truncate(string? value, int maxLength)
-            => value is null || value.Length <= maxLength ? value : value[..maxLength];
-
-        private static string DescribeError(Exception exception)
-            => Truncate(exception.Message, MaxErrorMessageLength) ?? exception.GetType().Name;
-
-        private static bool TryParseOrchestrationId(string orchestrationId, out Guid parsed)
-            => Guid.TryParse(orchestrationId, out parsed) && parsed != Guid.Empty;
-
-        // AgentTrax returns the document as base64; decode it to the PDF bytes required by SmartView.
-        private static byte[] DecodePdf(string base64Content, string documentId)
-        {
-            if (string.IsNullOrWhiteSpace(base64Content))
-            {
-                throw new InvalidOperationException($"CPL document {documentId} has no content.");
-            }
-
-            byte[] bytes;
-            try
-            {
-                bytes = Convert.FromBase64String(base64Content);
-            }
-            catch (FormatException ex)
-            {
-                throw new InvalidOperationException($"CPL document {documentId} content is not valid base64.", ex);
-            }
-
-            if (bytes.Length < 5 || !bytes.AsSpan(0, 5).SequenceEqual(Encoding.ASCII.GetBytes("%PDF-")))
-            {
-                throw new InvalidOperationException($"CPL document {documentId} content is not a PDF.");
-            }
-
-            return bytes;
-        }
-
-        private static bool ContainsCpl(IEnumerable<string> documents) =>
-            documents.Any(document => string.Equals(document?.Trim(), "CPL", StringComparison.OrdinalIgnoreCase));
-
-        // The file name is exactly what AgentTrax returned for the letter; it is never rebuilt locally.
-        private static string RequireFileName(CplLetter letter, string documentId)
-            => string.IsNullOrWhiteSpace(letter.Name)
-                ? throw new InvalidOperationException($"AgentTrax returned no file name for CPL document {documentId}.")
-                : letter.Name.Trim();
-
-        // Persistence is an audit trail: a database problem is logged and never changes the outcome of the business call
-        // (CreateCpl is not idempotent, so failing the tool after the CPL exists would only invite a duplicate letter).
-        private async Task<T> TryDbAsync<T>(Func<Task<T>> action, T fallback, string description)
-        {
-            try
-            {
-                return await action().ConfigureAwait(false);
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                logger.LogError(ex, "Could not {Description}", description);
-                return fallback;
-            }
-        }
-
-        private async Task PersistCreatedLettersAsync(string orchestrationId, string orderNumber, IReadOnlyList<CplLetterSummary> letters, CancellationToken cancellationToken)
-        {
-            if (!TryParseOrchestrationId(orchestrationId, out var orchestration))
-            {
-                logger.LogWarning("Orchestration id is not a GUID; the CPL documents are not persisted");
-                return;
-            }
-
-            var rows = letters.Select(letter => new AgentTraxDocument
-            {
-                OrchestrationId = orchestration,
-                OrderNumber = orderNumber,
-                DocumentId = long.TryParse(letter.DocumentId, NumberStyles.None, CultureInfo.InvariantCulture, out var documentId) ? documentId : null,
-                FileName = Truncate(letter.Name, MaxNameLength),
-                IsSuccess = true,
-                ErrorCode = 200,
-            }).ToList();
-
-            await this.TryDbAsync(
-                async () =>
-                {
-                    await documentRepository.AddDocumentsAsync(rows, cancellationToken).ConfigureAwait(false);
-                    return true;
-                },
-                false,
-                "persist the created CPL documents").ConfigureAwait(false);
-        }
-
-        private async Task PersistCreateFailureAsync(string orchestrationId, string orderNumber, Exception exception)
-        {
-            if (!TryParseOrchestrationId(orchestrationId, out var orchestration))
-            {
-                return;
-            }
-
-            var row = new AgentTraxDocument
-            {
-                OrchestrationId = orchestration,
-                OrderNumber = orderNumber,
-                IsSuccess = false,
-                ErrorCode = ResolveErrorCode(exception),
-                ErrorMessage = DescribeError(exception),
-            };
-
-            // The caller is already failing: never let a persistence problem (or cancellation) hide the original exception.
-            await this.TryDbAsync(
-                async () =>
-                {
-                    await documentRepository.AddDocumentsAsync(new[] { row }, CancellationToken.None).ConfigureAwait(false);
-                    return true;
-                },
-                false,
-                "persist the CreateCpl failure").ConfigureAwait(false);
-        }
-
-        // AgentTrax document id -> the AgentTraxDocuments row written by CreateCpl.
-        private async Task<IReadOnlyDictionary<string, AgentTraxDocument>> LoadDocumentRowsAsync(string orchestrationId, string orderNumber, IReadOnlyList<string> ids, CancellationToken cancellationToken)
-        {
-            var empty = new Dictionary<string, AgentTraxDocument>(StringComparer.Ordinal);
-            if (!TryParseOrchestrationId(orchestrationId, out var orchestration))
-            {
-                logger.LogWarning("Orchestration id is not a GUID; the SmartView upload is not persisted");
-                return empty;
-            }
-
-            var numericIds = ids.Select(id => long.TryParse(id, NumberStyles.None, CultureInfo.InvariantCulture, out var value) ? value : (long?)null)
-                .Where(value => value.HasValue)
-                .Select(value => value!.Value)
-                .ToList();
-
-            var rows = await this.TryDbAsync(
-                () => documentRepository.GetSuccessfulDocumentsAsync(orchestration, orderNumber, numericIds, cancellationToken),
-                (IReadOnlyList<AgentTraxDocument>)Array.Empty<AgentTraxDocument>(),
-                "read the AgentTrax document rows").ConfigureAwait(false);
-
-            var byId = new Dictionary<string, AgentTraxDocument>(StringComparer.Ordinal);
-            foreach (var row in rows)
-            {
-                // Rows are newest first: keep the latest row per document id.
-                var key = row.DocumentId?.ToString(CultureInfo.InvariantCulture);
-                if (key is not null)
-                {
-                    byId.TryAdd(key, row);
-                }
-            }
-
-            return byId;
-        }
-
-        private async Task PersistUploadSuccessAsync(
-            IReadOnlyDictionary<string, AgentTraxDocument> documentRows,
-            IReadOnlyList<string> ids,
-            long? smartViewOrderId,
-            IReadOnlyList<DocumentAddedDto> added,
-            string folder,
-            CancellationToken cancellationToken)
-        {
-            if (documentRows.Count == 0)
-            {
-                return;
-            }
-
-            // SmartView confirms the documents in the order they were sent.
-            var rows = new List<AgentTraxDocsSmartViewUpload>();
-            for (var i = 0; i < ids.Count; i++)
-            {
-                if (!documentRows.TryGetValue(ids[i], out var documentRow))
-                {
-                    continue;
-                }
-
-                var confirmed = added[i];
-                rows.Add(new AgentTraxDocsSmartViewUpload
-                {
-                    AgentTraxDocumentId = documentRow.AgentTraxDocumentId,
-                    SmartViewOrderId = smartViewOrderId,
-                    SmartViewDocumentGuid = Guid.TryParse(confirmed.Guid, out var guid) ? guid : null,
-                    SmartViewFileName = Truncate(confirmed.Name, MaxNameLength),
-                    SmartViewPath = Truncate(confirmed.Path ?? folder, MaxNameLength),
-                    IsSuccess = true,
-                    ErrorCode = 200,
-                });
-            }
-
-            await this.TryDbAsync(
-                async () =>
-                {
-                    await documentRepository.SaveSmartViewUploadsAsync(rows, cancellationToken).ConfigureAwait(false);
-                    return true;
-                },
-                false,
-                "persist the SmartView upload").ConfigureAwait(false);
-        }
-
-        private async Task PersistUploadFailureAsync(IReadOnlyDictionary<string, AgentTraxDocument> documentRows, long? smartViewOrderId, Exception exception)
-        {
-            if (documentRows.Count == 0)
-            {
-                return;
-            }
-
-            var errorCode = ResolveErrorCode(exception);
-            var message = DescribeError(exception);
-
-            // The order id is stored even on failure so that the retry reuses it.
-            var rows = documentRows.Values.Select(documentRow => new AgentTraxDocsSmartViewUpload
-            {
-                AgentTraxDocumentId = documentRow.AgentTraxDocumentId,
-                SmartViewOrderId = smartViewOrderId,
-                IsSuccess = false,
-                ErrorCode = errorCode,
-                ErrorMessage = message,
-            }).ToList();
-
-            await this.TryDbAsync(
-                async () =>
-                {
-                    await documentRepository.SaveSmartViewUploadsAsync(rows, CancellationToken.None).ConfigureAwait(false);
-                    return true;
-                },
-                false,
-                "persist the SmartView upload failure").ConfigureAwait(false);
-        }
+            => cplDocumentService.UploadCplToSmartViewAsync(orchestrationId, orderNumber, documentIds, cancellationToken);
     }
-}
-
-
-
-=================================================
-FILE: src\Agents\FNF.EscrowAutomation.Agents.AgentTrax\Tools\CplGenerationResult.cs
-=================================================
-
-// <copyright file="CplGenerationResult.cs" company="FNF">
-// Copyright (c) FNF. All rights reserved.
-// </copyright>
-
-namespace FNF.EscrowAutomation.Agents.AgentTrax.Tools
-{
-    /// <summary>
-    /// Result of the CreateCpl tool. The document itself is never part of the result: it is not kept in
-    /// orchestrator state; the upload tool downloads it again by document id.
-    /// </summary>
-    /// <param name="OrchestrationId">The orchestration identifier of the call.</param>
-    /// <param name="OrderNumber">The order the CPL was created for.</param>
-    /// <param name="LetterCount">The number of generated letters.</param>
-    /// <param name="Letters">Summaries of the generated letters.</param>
-    /// <param name="Message">Optional human-readable outcome.</param>
-    /// <param name="Skipped">Indicates whether the upload was skipped.</param>
-    public sealed record CplGenerationResult(
-        string OrchestrationId,
-        string OrderNumber,
-        int LetterCount,
-        IReadOnlyList<CplLetterSummary> Letters,
-        string? Message,
-        bool Skipped = false);
-
-    /// <summary>Summary of one generated CPL letter.</summary>
-    /// <param name="DocumentId">The AgentTrax document identifier.</param>
-    /// <param name="Name">The letter name.</param>
-    /// <param name="RecipientType">The recipient type (for example Lender).</param>
-    public sealed record CplLetterSummary(string DocumentId, string Name, string RecipientType);
-
-    /// <summary>Result of the UploadCplToSmartView tool.</summary>
-    /// <param name="OrchestrationId">The orchestration identifier of the call.</param>
-    /// <param name="OrderNumber">The order the documents were uploaded for.</param>
-    /// <param name="SmartViewOrderId">The SmartView order identifier.</param>
-    /// <param name="Documents">The documents added in SmartView.</param>
-    /// <param name="Message">Optional human-readable outcome.</param>
-    /// <param name="Skipped">Indicates whether the upload was skipped.</param>
-    public sealed record CplUploadResult(
-        string OrchestrationId,
-        string OrderNumber,
-        string SmartViewOrderId,
-        IReadOnlyList<SmartViewDocumentSummary> Documents,
-        string? Message,
-        bool Skipped = false);
-
-    /// <summary>Summary of one document uploaded to SmartView.</summary>
-    /// <param name="DocumentGuid">The SmartView document GUID.</param>
-    /// <param name="Path">The SmartView path of the document.</param>
-    /// <param name="Name">The document name.</param>
-    public sealed record SmartViewDocumentSummary(string DocumentGuid, string Path, string Name);
 }
 
 
@@ -36476,9 +36030,18 @@ using FNF.EscrowAutomation.Common.EscrowDb.DatabaseContext.DBEntities;
 using Microsoft.EntityFrameworkCore;
 
 /// <summary>Persists the AgentTrax CPL documents and their SmartView upload outcomes.</summary>
-public sealed class AgentTraxDocumentRepository(EscrowAutomationDbContext dbContext)
-    : IAgentTraxDocumentRepository
+public sealed class AgentTraxDocumentRepository : SqlBaseRepository<AgentTraxDocument>, IAgentTraxDocumentRepository
 {
+    private readonly EscrowAutomationDbContext _dbContext;
+
+    /// <summary>Initializes a new instance of the <see cref="AgentTraxDocumentRepository"/> class.</summary>
+    /// <param name="dbContext">The database context used by the repository.</param>
+    public AgentTraxDocumentRepository(EscrowAutomationDbContext dbContext)
+        : base(dbContext)
+    {
+        this._dbContext = dbContext;
+    }
+
     /// <inheritdoc />
     public async Task AddDocumentsAsync(IReadOnlyCollection<AgentTraxDocument> documents, CancellationToken cancellationToken = default)
     {
@@ -36506,7 +36069,7 @@ public sealed class AgentTraxDocumentRepository(EscrowAutomationDbContext dbCont
             }
         }
 
-        await dbContext.AgentTraxDocuments.AddRangeAsync(documents, cancellationToken).ConfigureAwait(false);
+        await this._dbContext.AgentTraxDocuments.AddRangeAsync(documents, cancellationToken).ConfigureAwait(false);
         await this.SaveAsync(cancellationToken).ConfigureAwait(false);
     }
 
@@ -36525,7 +36088,7 @@ public sealed class AgentTraxDocumentRepository(EscrowAutomationDbContext dbCont
         }
 
         var ids = documentIds.Select(id => (long?)id).ToList();
-        return await dbContext.AgentTraxDocuments
+        return await this._dbContext.AgentTraxDocuments
             .AsNoTracking()
             .Where(item => item.OrchestrationId == orchestrationId
                 && item.OrderNumber == orderNumber
@@ -36545,7 +36108,7 @@ public sealed class AgentTraxDocumentRepository(EscrowAutomationDbContext dbCont
             return null;
         }
 
-        return await dbContext.AgentTraxDocsSmartViewUploads
+        return await this._dbContext.AgentTraxDocsSmartViewUploads
             .AsNoTracking()
             .Where(item => agentTraxDocumentIds.Contains(item.AgentTraxDocumentId) && item.SmartViewOrderId != null)
             .OrderByDescending(item => item.CreatedAt)
@@ -36564,7 +36127,7 @@ public sealed class AgentTraxDocumentRepository(EscrowAutomationDbContext dbCont
         }
 
         var documentIds = uploads.Select(upload => upload.AgentTraxDocumentId).Distinct().ToList();
-        var failedRows = await dbContext.AgentTraxDocsSmartViewUploads
+        var failedRows = await this._dbContext.AgentTraxDocsSmartViewUploads
             .Where(item => documentIds.Contains(item.AgentTraxDocumentId) && !item.IsSuccess)
             .OrderByDescending(item => item.CreatedAt)
             .ToListAsync(cancellationToken)
@@ -36583,7 +36146,7 @@ public sealed class AgentTraxDocumentRepository(EscrowAutomationDbContext dbCont
                 }
 
                 upload.CreatedAt = now;
-                dbContext.AgentTraxDocsSmartViewUploads.Add(upload);
+                this._dbContext.AgentTraxDocsSmartViewUploads.Add(upload);
                 continue;
             }
 
@@ -36608,11 +36171,11 @@ public sealed class AgentTraxDocumentRepository(EscrowAutomationDbContext dbCont
     {
         try
         {
-            await dbContext.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            await this._dbContext.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         }
         catch
         {
-            dbContext.ChangeTracker.Clear();
+            this._dbContext.ChangeTracker.Clear();
             throw;
         }
     }
@@ -48412,10 +47975,139 @@ public enum RpaSubmissionStatus
 
 
 =================================================
-FILE: src\Services\FNF.EscrowAutomation.Services.AgentTrax\Services\AgentTraxServices.cs
+FILE: src\Services\FNF.EscrowAutomation.Services.AgentTrax\Models\AgentTraxAgentOptions.cs
 =================================================
 
-// <copyright file="AgentTraxServices.cs" company="FNF">
+// <copyright file="AgentTraxAgentOptions.cs" company="FNF">
+// Copyright (c) FNF. All rights reserved.
+// </copyright>
+
+namespace FNF.EscrowAutomation.Services.AgentTrax.Models
+{
+    /// <summary>
+    /// Options of the AgentTrax agent. Bound from the AgentTraxAgent configuration section.
+    /// </summary>
+    public sealed class AgentTraxAgentOptions
+    {
+        /// <summary>The configuration section name.</summary>
+        public const string SectionName = "AgentTraxAgent";
+
+        /// <summary>Gets or sets the SmartView folder the CPL is uploaded to Documents > Transmittals.</summary>
+        public string SmartViewFolder { get; set; } = "\\Documents\\Transmittals";
+
+        /// <summary>Gets or sets the standard CPL payload values (everything except lender / settlement agent).</summary>
+        public CplDefaultsOptions CplDefaults { get; set; } = new();
+    }
+
+    /// <summary>Standard CPL payload values.</summary>
+    public sealed class CplDefaultsOptions
+    {
+        /// <summary>Gets or sets the buyer/borrower name.</summary>
+        public string BuyerBorrowerName { get; set; } = string.Empty;
+
+        /// <summary>Gets or sets the buyer/borrower street address.</summary>
+        public string BuyerBorrowerStreetAddress { get; set; } = string.Empty;
+
+        /// <summary>Gets or sets the buyer/borrower city.</summary>
+        public string BuyerBorrowerCity { get; set; } = string.Empty;
+
+        /// <summary>Gets or sets the buyer/borrower state.</summary>
+        public string BuyerBorrowerState { get; set; } = string.Empty;
+
+        /// <summary>Gets or sets the buyer/borrower ZIP code.</summary>
+        public string BuyerBorrowerZipCode { get; set; } = string.Empty;
+
+        /// <summary>Gets or sets the loan number.</summary>
+        public string LoanNumber { get; set; } = string.Empty;
+
+        /// <summary>Gets or sets the property street address.</summary>
+        public string PropertyStreetAddress { get; set; } = string.Empty;
+
+        /// <summary>Gets or sets the property city.</summary>
+        public string PropertyCity { get; set; } = string.Empty;
+
+        /// <summary>Gets or sets the property state.</summary>
+        public string PropertyState { get; set; } = string.Empty;
+
+        /// <summary>Gets or sets the property ZIP code.</summary>
+        public string PropertyZipCode { get; set; } = string.Empty;
+
+        /// <summary>Gets or sets the property county.</summary>
+        public string PropertyCounty { get; set; } = string.Empty;
+
+        /// <summary>Gets or sets the state abbreviation used to select the CPL agent.</summary>
+        public string StateAbbreviation { get; set; } = string.Empty;
+
+        /// <summary>Gets or sets the underwriter short name used to select the CPL agent.</summary>
+        public string UnderwriterShortName { get; set; } = string.Empty;
+    }
+}
+
+
+
+=================================================
+FILE: src\Services\FNF.EscrowAutomation.Services.AgentTrax\Models\CplGenerationResult.cs
+=================================================
+
+// <copyright file="CplGenerationResult.cs" company="FNF">
+// Copyright (c) FNF. All rights reserved.
+// </copyright>
+
+namespace FNF.EscrowAutomation.Services.AgentTrax.Models
+{
+    /// <summary>
+    /// Result of the CreateCpl tool. The document itself is never part of the result: it is not kept in
+    /// orchestrator state; the upload tool downloads it again by document id.
+    /// </summary>
+    /// <param name="OrchestrationId">The orchestration identifier of the call.</param>
+    /// <param name="OrderNumber">The order the CPL was created for.</param>
+    /// <param name="LetterCount">The number of generated letters.</param>
+    /// <param name="Letters">Summaries of the generated letters.</param>
+    /// <param name="Message">Optional human-readable outcome.</param>
+    /// <param name="Skipped">Indicates whether the upload was skipped.</param>
+    public sealed record CplGenerationResult(
+        string OrchestrationId,
+        string OrderNumber,
+        int LetterCount,
+        IReadOnlyList<CplLetterSummary> Letters,
+        string? Message,
+        bool Skipped = false);
+
+    /// <summary>Summary of one generated CPL letter.</summary>
+    /// <param name="DocumentId">The AgentTrax document identifier.</param>
+    /// <param name="Name">The letter name.</param>
+    /// <param name="RecipientType">The recipient type (for example Lender).</param>
+    public sealed record CplLetterSummary(string DocumentId, string Name, string RecipientType);
+
+    /// <summary>Result of the UploadCplToSmartView tool.</summary>
+    /// <param name="OrchestrationId">The orchestration identifier of the call.</param>
+    /// <param name="OrderNumber">The order the documents were uploaded for.</param>
+    /// <param name="SmartViewOrderId">The SmartView order identifier.</param>
+    /// <param name="Documents">The documents added in SmartView.</param>
+    /// <param name="Message">Optional human-readable outcome.</param>
+    /// <param name="Skipped">Indicates whether the upload was skipped.</param>
+    public sealed record CplUploadResult(
+        string OrchestrationId,
+        string OrderNumber,
+        string SmartViewOrderId,
+        IReadOnlyList<SmartViewDocumentSummary> Documents,
+        string? Message,
+        bool Skipped = false);
+
+    /// <summary>Summary of one document uploaded to SmartView.</summary>
+    /// <param name="DocumentGuid">The SmartView document GUID.</param>
+    /// <param name="Path">The SmartView path of the document.</param>
+    /// <param name="Name">The document name.</param>
+    public sealed record SmartViewDocumentSummary(string DocumentGuid, string Path, string Name);
+}
+
+
+
+=================================================
+FILE: src\Services\FNF.EscrowAutomation.Services.AgentTrax\Services\AgentTraxService.cs
+=================================================
+
+// <copyright file="AgentTraxService.cs" company="FNF">
 // Copyright (c) FNF. All rights reserved.
 // </copyright>
 
@@ -48427,7 +48119,7 @@ namespace FNF.EscrowAutomation.Services.AgentTrax.Services
     using Microsoft.Extensions.Options;
 
     /// <summary>Implements AgentTrax CPL integrations and request orchestration.</summary>
-    public sealed class AgentTraxServices : IAgentTraxServices
+    public sealed class AgentTraxService : IAgentTraxService
     {
         private const string LenderRecipientType = "Lender";
         private const string DefaultLenderClause = "and/or its successors and/or assigns as their interests may appear";
@@ -48435,10 +48127,10 @@ namespace FNF.EscrowAutomation.Services.AgentTrax.Services
         private readonly IAgentTraxConnector _connector;
         private readonly AgentTraxOptions _options;
 
-        /// <summary>Initializes a new instance of the <see cref="AgentTraxServices"/> class.</summary>
+        /// <summary>Initializes a new instance of the <see cref="AgentTraxService"/> class.</summary>
         /// <param name="connector">The AgentTrax connector.</param>
         /// <param name="options">AgentTrax options.</param>
-        public AgentTraxServices(IAgentTraxConnector connector, IOptions<AgentTraxOptions> options)
+        public AgentTraxService(IAgentTraxConnector connector, IOptions<AgentTraxOptions> options)
         {
             ArgumentNullException.ThrowIfNull(connector);
             ArgumentNullException.ThrowIfNull(options);
@@ -48792,6 +48484,465 @@ namespace FNF.EscrowAutomation.Services.AgentTrax.Services
 
 
 =================================================
+FILE: src\Services\FNF.EscrowAutomation.Services.AgentTrax\Services\CplDocumentService.cs
+=================================================
+
+// <copyright file="CplDocumentService.cs" company="FNF">
+// Copyright (c) FNF. All rights reserved.
+// </copyright>
+
+namespace FNF.EscrowAutomation.Services.AgentTrax.Services
+{
+    using System.Globalization;
+    using System.Text;
+    using FNF.EscrowAutomation.Common.EscrowDb.DatabaseContext.DBEntities;
+    using FNF.EscrowAutomation.Common.EscrowDb.Repositories;
+    using FNF.EscrowAutomation.Connectors.AgentTrax.Models.DTOs.AgentTrax;
+    using FNF.EscrowAutomation.Connectors.SmartView.Models.DTOs;
+    using FNF.EscrowAutomation.Services.AgentTrax.Models;
+    using FNF.EscrowAutomation.Services.SmartView.Services;
+    using Microsoft.Extensions.Logging;
+    using Microsoft.Extensions.Options;
+
+    /// <summary>
+    /// Creates the lender CPL in AgentTrax and publishes it to SmartView. The PDF is not stored between the two calls
+    /// (the upload downloads it again by document id); only the outcome of each call is written to the
+    /// AgentTraxDocuments and AgentTraxDocsSmartViewUpload tables.
+    /// </summary>
+    /// <param name="cplService">AgentTrax Lender CPL wrapper service.</param>
+    /// <param name="cplRequestBuilder">Builds the CPL request from SPS order data.</param>
+    /// <param name="smartViewService">The SmartView service.</param>
+    /// <param name="documentRepository">Persists the CreateCpl and SmartView upload outcomes.</param>
+    /// <param name="options">The AgentTrax agent options.</param>
+    /// <param name="logger">The logger.</param>
+    public sealed class CplDocumentService(
+        IAgentTraxService cplService,
+        ICplRequestBuilder cplRequestBuilder,
+        ISmartViewService smartViewService,
+        IAgentTraxDocumentRepository documentRepository,
+        IOptions<AgentTraxAgentOptions> options,
+        ILogger<CplDocumentService> logger)
+        : ICplDocumentService
+    {
+        private const int MaxErrorMessageLength = 2000;
+        private const int MaxNameLength = 500;
+
+        /// <inheritdoc />
+        public async Task<CplGenerationResult> CreateCplAsync(
+            string orchestrationId,
+            string orderNumber,
+            IReadOnlyList<string> requestedDocuments,
+            IReadOnlyList<string>? remainingDocuments,
+            CancellationToken cancellationToken = default)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(orchestrationId);
+            ArgumentException.ThrowIfNullOrWhiteSpace(orderNumber);
+            ArgumentNullException.ThrowIfNull(requestedDocuments);
+            cancellationToken.ThrowIfCancellationRequested();
+
+            using var scope = logger.BeginScope("{OrchestrationId} {OrderNumber}", orchestrationId, orderNumber);
+
+            // CPL creation is not idempotent: only create it when CPL was requested and is still missing from SmartView.
+            if (!ContainsCpl(requestedDocuments))
+            {
+                logger.LogInformation("CPL creation skipped: CPL was not requested");
+                return new CplGenerationResult(orchestrationId, orderNumber, 0, Array.Empty<CplLetterSummary>(), "CPL creation skipped: CPL was not requested.", true);
+            }
+
+            if (remainingDocuments is not null && !ContainsCpl(remainingDocuments))
+            {
+                logger.LogInformation("CPL creation skipped: CPL was already distributed");
+                return new CplGenerationResult(orchestrationId, orderNumber, 0, Array.Empty<CplLetterSummary>(), "CPL creation skipped: CPL was already distributed.", true);
+            }
+
+            try
+            {
+                // 1. Read the SPS order and map its data to the CPL request.
+                var request = await cplRequestBuilder.BuildAsync(orderNumber, cancellationToken).ConfigureAwait(false);
+
+                // 2. Validate the request, match the CPL agent, and build the form fields in the service layer.
+                var response = await cplService.CreateCplAsync(request, cancellationToken).ConfigureAwait(false);
+
+                // AgentTrax answers 200 OK with an empty letter list when the CPL agent/form does not match; treat that as a failure.
+                var letters = response?.CplLetters ?? new List<CplLetter>();
+                if (letters.Count == 0)
+                {
+                    throw new InvalidOperationException($"AgentTrax returned no CPL letters for order {orderNumber}.");
+                }
+
+                var summaries = letters.Select(l => new CplLetterSummary(l.DocumentId, l.Name, l.RecipientType)).ToList();
+                logger.LogInformation("CPL created with {LetterCount} letter(s)", summaries.Count);
+
+                // 3. One AgentTraxDocuments row per letter. The letter content is dropped on purpose: only ids and names are stored.
+                await this.PersistCreatedLettersAsync(orchestrationId, orderNumber, summaries, cancellationToken).ConfigureAwait(false);
+
+                return new CplGenerationResult(orchestrationId, orderNumber, summaries.Count, summaries, "CPL created in AgentTrax.");
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                await this.PersistCreateFailureAsync(orchestrationId, orderNumber, ex).ConfigureAwait(false);
+                throw;
+            }
+        }
+
+        /// <inheritdoc />
+        public async Task<CplUploadResult> UploadCplToSmartViewAsync(
+            string orchestrationId,
+            string orderNumber,
+            IReadOnlyList<string> documentIds,
+            CancellationToken cancellationToken = default)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(orchestrationId);
+            ArgumentException.ThrowIfNullOrWhiteSpace(orderNumber);
+            ArgumentNullException.ThrowIfNull(documentIds);
+
+            var ids = documentIds.Where(id => !string.IsNullOrWhiteSpace(id)).Select(id => id.Trim()).Distinct(StringComparer.Ordinal).ToList();
+            if (ids.Count == 0)
+            {
+                // CreateCpl skipped (not requested or already distributed), so there is nothing to upload.
+                logger.LogInformation("CPL upload skipped: no CPL document ids for {OrderNumber}", orderNumber);
+                return new CplUploadResult(orchestrationId, orderNumber, string.Empty, Array.Empty<SmartViewDocumentSummary>(), "CPL upload skipped: no CPL was created.", true);
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
+
+            using var scope = logger.BeginScope("{OrchestrationId} {OrderNumber}", orchestrationId, orderNumber);
+
+            // The AgentTraxDocuments rows written by CreateCpl; the upload rows reference them. Empty when the orchestration id is not a GUID or the DB is unavailable.
+            var documentRows = await this.LoadDocumentRowsAsync(orchestrationId, orderNumber, ids, cancellationToken).ConfigureAwait(false);
+            long? resolvedOrderId = null;
+
+            try
+            {
+                // 1. SmartView does not accept the SPS order number on the upload API: search the order first and use the SmartView order id.
+                //    A retry reuses the order id recorded by the earlier attempt instead of searching again.
+                var reusedOrderId = await this.TryDbAsync(
+                    () => documentRepository.GetSmartViewOrderIdAsync(documentRows.Values.Select(r => r.AgentTraxDocumentId).ToList(), cancellationToken),
+                    null,
+                    "read the SmartView order id of an earlier attempt").ConfigureAwait(false);
+
+                string smartViewOrderId;
+                if (reusedOrderId is { } reused)
+                {
+                    smartViewOrderId = reused.ToString(CultureInfo.InvariantCulture);
+                    resolvedOrderId = reused;
+                    logger.LogInformation("Reusing SmartView order id {SmartViewOrderId} from the earlier upload attempt for {OrderNumber}", smartViewOrderId, orderNumber);
+                }
+                else
+                {
+                    var search = await smartViewService.SearchOrdersAsync(orderNumber, 10, 0, cancellationToken).ConfigureAwait(false);
+                    var orders = (search?.Orders ?? new List<OrderSearchItem>())
+                        .Where(o => string.Equals(o.ProductionOrderId?.Trim(), orderNumber.Trim(), StringComparison.OrdinalIgnoreCase))
+                        .ToList();
+
+                    // SmartView can return duplicate rows for the same production order. The API response order is the service's
+                    // canonical ordering, so use its first exact match and never fall back to a different production order.
+                    var order = orders.FirstOrDefault()
+                        ?? throw new InvalidOperationException($"The SmartView order search returned no exact order for {orderNumber}.");
+
+                    if (orders.Count > 1)
+                    {
+                        logger.LogWarning(
+                            "SmartView returned {MatchCount} rows for production order {OrderNumber}; using order id {SmartViewOrderId} from the first exact match",
+                            orders.Count,
+                            orderNumber,
+                            order.Id);
+                    }
+
+                    smartViewOrderId = order.Id.ToString(CultureInfo.InvariantCulture);
+                    resolvedOrderId = order.Id;
+                    logger.LogInformation("SmartView order resolved for {OrderNumber}: {SmartViewOrderId}", orderNumber, smartViewOrderId);
+                }
+
+                var folder = options.Value.SmartViewFolder;
+                var streams = new List<MemoryStream>();
+                try
+                {
+                    // 2. Download each CPL from AgentTrax and decode it (AgentTrax returns the PDF base64 encoded).
+                    var files = new List<DocumentUploadFile>();
+                    foreach (var id in ids)
+                    {
+                        var reprint = await cplService.RePrintCplAsync(id, cancellationToken).ConfigureAwait(false);
+                        var letter = reprint?.CplLetter ?? throw new InvalidOperationException($"AgentTrax returned no CPL for document {id}.");
+                        var stream = new MemoryStream(DecodePdf(letter.Content, id));
+                        streams.Add(stream);
+                        files.Add(new DocumentUploadFile(RequireFileName(letter, id), "application/pdf", stream));
+                    }
+
+                    // 3. Upload to the SmartView folder. Success is only reported when SmartView confirms every document.
+                    var upload = await smartViewService.UploadDocumentsAsync(smartViewOrderId, folder, files, cancellationToken).ConfigureAwait(false);
+                    var added = upload?.DocumentsAdded ?? new List<DocumentAddedDto>();
+                    if (added.Count != files.Count || added.Any(d => string.IsNullOrWhiteSpace(d.Guid) && d.Id <= 0))
+                    {
+                        throw new InvalidOperationException($"SmartView confirmed {added.Count} of {files.Count} CPL document(s) for order {orderNumber}.");
+                    }
+
+                    logger.LogInformation("CPL uploaded to SmartView: {DocumentCount} document(s)", added.Count);
+
+                    // 4. One AgentTraxDocsSmartViewUpload row per document.
+                    await this.PersistUploadSuccessAsync(documentRows, ids, resolvedOrderId, added, folder, cancellationToken).ConfigureAwait(false);
+
+                    var documents = added.Select(d => new SmartViewDocumentSummary(d.Guid ?? string.Empty, d.Path ?? folder, d.Name ?? string.Empty)).ToList();
+                    return new CplUploadResult(orchestrationId, orderNumber, smartViewOrderId, documents, "CPL uploaded to SmartView.");
+                }
+                finally
+                {
+                    // The document is transient: release it as soon as the upload is done.
+                    foreach (var stream in streams)
+                    {
+                        await stream.DisposeAsync().ConfigureAwait(false);
+                    }
+                }
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                await this.PersistUploadFailureAsync(documentRows, resolvedOrderId, ex).ConfigureAwait(false);
+                throw;
+            }
+        }
+
+        // Error code of a failed call: the HTTP status when an upstream call failed with one, 400 for bad input, 500 otherwise.
+        private static int ResolveErrorCode(Exception exception)
+        {
+            for (var current = exception; current is not null; current = current.InnerException)
+            {
+                if (current is HttpRequestException { StatusCode: { } status })
+                {
+                    return (int)status;
+                }
+            }
+
+            return exception is ArgumentException ? 400 : 500;
+        }
+
+        private static string? Truncate(string? value, int maxLength)
+            => value is null || value.Length <= maxLength ? value : value[..maxLength];
+
+        private static string DescribeError(Exception exception)
+            => Truncate(exception.Message, MaxErrorMessageLength) ?? exception.GetType().Name;
+
+        private static bool TryParseOrchestrationId(string orchestrationId, out Guid parsed)
+            => Guid.TryParse(orchestrationId, out parsed) && parsed != Guid.Empty;
+
+        // AgentTrax returns the document as base64; decode it to the PDF bytes required by SmartView.
+        private static byte[] DecodePdf(string base64Content, string documentId)
+        {
+            if (string.IsNullOrWhiteSpace(base64Content))
+            {
+                throw new InvalidOperationException($"CPL document {documentId} has no content.");
+            }
+
+            byte[] bytes;
+            try
+            {
+                bytes = Convert.FromBase64String(base64Content);
+            }
+            catch (FormatException ex)
+            {
+                throw new InvalidOperationException($"CPL document {documentId} content is not valid base64.", ex);
+            }
+
+            if (bytes.Length < 5 || !bytes.AsSpan(0, 5).SequenceEqual(Encoding.ASCII.GetBytes("%PDF-")))
+            {
+                throw new InvalidOperationException($"CPL document {documentId} content is not a PDF.");
+            }
+
+            return bytes;
+        }
+
+        private static bool ContainsCpl(IEnumerable<string> documents) =>
+            documents.Any(document => string.Equals(document?.Trim(), "CPL", StringComparison.OrdinalIgnoreCase));
+
+        // The file name is exactly what AgentTrax returned for the letter; it is never rebuilt locally.
+        private static string RequireFileName(CplLetter letter, string documentId)
+            => string.IsNullOrWhiteSpace(letter.Name)
+                ? throw new InvalidOperationException($"AgentTrax returned no file name for CPL document {documentId}.")
+                : letter.Name.Trim();
+
+        // Persistence is an audit trail: a database problem is logged and never changes the outcome of the business call
+        // (CreateCpl is not idempotent, so failing the tool after the CPL exists would only invite a duplicate letter).
+        private async Task<T> TryDbAsync<T>(Func<Task<T>> action, T fallback, string description)
+        {
+            try
+            {
+                return await action().ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                logger.LogError(ex, "Could not {Description}", description);
+                return fallback;
+            }
+        }
+
+        private async Task PersistCreatedLettersAsync(string orchestrationId, string orderNumber, IReadOnlyList<CplLetterSummary> letters, CancellationToken cancellationToken)
+        {
+            if (!TryParseOrchestrationId(orchestrationId, out var orchestration))
+            {
+                logger.LogWarning("Orchestration id is not a GUID; the CPL documents are not persisted");
+                return;
+            }
+
+            var rows = letters.Select(letter => new AgentTraxDocument
+            {
+                OrchestrationId = orchestration,
+                OrderNumber = orderNumber,
+                DocumentId = long.TryParse(letter.DocumentId, NumberStyles.None, CultureInfo.InvariantCulture, out var documentId) ? documentId : null,
+                FileName = Truncate(letter.Name, MaxNameLength),
+                IsSuccess = true,
+                ErrorCode = 200,
+            }).ToList();
+
+            await this.TryDbAsync(
+                async () =>
+                {
+                    await documentRepository.AddDocumentsAsync(rows, cancellationToken).ConfigureAwait(false);
+                    return true;
+                },
+                false,
+                "persist the created CPL documents").ConfigureAwait(false);
+        }
+
+        private async Task PersistCreateFailureAsync(string orchestrationId, string orderNumber, Exception exception)
+        {
+            if (!TryParseOrchestrationId(orchestrationId, out var orchestration))
+            {
+                return;
+            }
+
+            var row = new AgentTraxDocument
+            {
+                OrchestrationId = orchestration,
+                OrderNumber = orderNumber,
+                IsSuccess = false,
+                ErrorCode = ResolveErrorCode(exception),
+                ErrorMessage = DescribeError(exception),
+            };
+
+            // The caller is already failing: never let a persistence problem (or cancellation) hide the original exception.
+            await this.TryDbAsync(
+                async () =>
+                {
+                    await documentRepository.AddDocumentsAsync(new[] { row }, CancellationToken.None).ConfigureAwait(false);
+                    return true;
+                },
+                false,
+                "persist the CreateCpl failure").ConfigureAwait(false);
+        }
+
+        // AgentTrax document id -> the AgentTraxDocuments row written by CreateCpl.
+        private async Task<IReadOnlyDictionary<string, AgentTraxDocument>> LoadDocumentRowsAsync(string orchestrationId, string orderNumber, IReadOnlyList<string> ids, CancellationToken cancellationToken)
+        {
+            var empty = new Dictionary<string, AgentTraxDocument>(StringComparer.Ordinal);
+            if (!TryParseOrchestrationId(orchestrationId, out var orchestration))
+            {
+                logger.LogWarning("Orchestration id is not a GUID; the SmartView upload is not persisted");
+                return empty;
+            }
+
+            var numericIds = ids.Select(id => long.TryParse(id, NumberStyles.None, CultureInfo.InvariantCulture, out var value) ? value : (long?)null)
+                .Where(value => value.HasValue)
+                .Select(value => value!.Value)
+                .ToList();
+
+            var rows = await this.TryDbAsync(
+                () => documentRepository.GetSuccessfulDocumentsAsync(orchestration, orderNumber, numericIds, cancellationToken),
+                (IReadOnlyList<AgentTraxDocument>)Array.Empty<AgentTraxDocument>(),
+                "read the AgentTrax document rows").ConfigureAwait(false);
+
+            var byId = new Dictionary<string, AgentTraxDocument>(StringComparer.Ordinal);
+            foreach (var row in rows)
+            {
+                // Rows are newest first: keep the latest row per document id.
+                var key = row.DocumentId?.ToString(CultureInfo.InvariantCulture);
+                if (key is not null)
+                {
+                    byId.TryAdd(key, row);
+                }
+            }
+
+            return byId;
+        }
+
+        private async Task PersistUploadSuccessAsync(
+            IReadOnlyDictionary<string, AgentTraxDocument> documentRows,
+            IReadOnlyList<string> ids,
+            long? smartViewOrderId,
+            IReadOnlyList<DocumentAddedDto> added,
+            string folder,
+            CancellationToken cancellationToken)
+        {
+            if (documentRows.Count == 0)
+            {
+                return;
+            }
+
+            // SmartView confirms the documents in the order they were sent.
+            var rows = new List<AgentTraxDocsSmartViewUpload>();
+            for (var i = 0; i < ids.Count; i++)
+            {
+                if (!documentRows.TryGetValue(ids[i], out var documentRow))
+                {
+                    continue;
+                }
+
+                var confirmed = added[i];
+                rows.Add(new AgentTraxDocsSmartViewUpload
+                {
+                    AgentTraxDocumentId = documentRow.AgentTraxDocumentId,
+                    SmartViewOrderId = smartViewOrderId,
+                    SmartViewDocumentGuid = Guid.TryParse(confirmed.Guid, out var guid) ? guid : null,
+                    SmartViewFileName = Truncate(confirmed.Name, MaxNameLength),
+                    SmartViewPath = Truncate(confirmed.Path ?? folder, MaxNameLength),
+                    IsSuccess = true,
+                    ErrorCode = 200,
+                });
+            }
+
+            await this.TryDbAsync(
+                async () =>
+                {
+                    await documentRepository.SaveSmartViewUploadsAsync(rows, cancellationToken).ConfigureAwait(false);
+                    return true;
+                },
+                false,
+                "persist the SmartView upload").ConfigureAwait(false);
+        }
+
+        private async Task PersistUploadFailureAsync(IReadOnlyDictionary<string, AgentTraxDocument> documentRows, long? smartViewOrderId, Exception exception)
+        {
+            if (documentRows.Count == 0)
+            {
+                return;
+            }
+
+            var errorCode = ResolveErrorCode(exception);
+            var message = DescribeError(exception);
+
+            // The order id is stored even on failure so that the retry reuses it.
+            var rows = documentRows.Values.Select(documentRow => new AgentTraxDocsSmartViewUpload
+            {
+                AgentTraxDocumentId = documentRow.AgentTraxDocumentId,
+                SmartViewOrderId = smartViewOrderId,
+                IsSuccess = false,
+                ErrorCode = errorCode,
+                ErrorMessage = message,
+            }).ToList();
+
+            await this.TryDbAsync(
+                async () =>
+                {
+                    await documentRepository.SaveSmartViewUploadsAsync(rows, CancellationToken.None).ConfigureAwait(false);
+                    return true;
+                },
+                false,
+                "persist the SmartView upload failure").ConfigureAwait(false);
+        }
+    }
+}
+
+
+
+=================================================
 FILE: src\Services\FNF.EscrowAutomation.Services.AgentTrax\Services\CplRequestBuilder.cs
 =================================================
 
@@ -49081,10 +49232,10 @@ namespace FNF.EscrowAutomation.Services.AgentTrax.Services
 
 
 =================================================
-FILE: src\Services\FNF.EscrowAutomation.Services.AgentTrax\Services\IAgentTraxServices.cs
+FILE: src\Services\FNF.EscrowAutomation.Services.AgentTrax\Services\IAgentTraxService.cs
 =================================================
 
-// <copyright file="IAgentTraxServices.cs" company="FNF">
+// <copyright file="IAgentTraxService.cs" company="FNF">
 // Copyright (c) FNF. All rights reserved.
 // </copyright>
 
@@ -49095,7 +49246,7 @@ namespace FNF.EscrowAutomation.Services.AgentTrax.Services
     /// <summary>
     /// Defines the service operations exposed for AgentTrax CPL integrations.
     /// </summary>
-    public interface IAgentTraxServices
+    public interface IAgentTraxService
     {
         /// <summary>Retrieves the available states.</summary>
         /// <param name="cancellationToken">The cancellation token.</param>
@@ -49157,6 +49308,53 @@ namespace FNF.EscrowAutomation.Services.AgentTrax.Services
         /// <param name="cancellationToken">The cancellation token.</param>
         /// <returns>The SOAP response XML.</returns>
         Task<string> GetCplMetadataAsync(GetCplMetadataRequest request, CancellationToken cancellationToken = default);
+    }
+}
+
+
+
+=================================================
+FILE: src\Services\FNF.EscrowAutomation.Services.AgentTrax\Services\ICplDocumentService.cs
+=================================================
+
+// <copyright file="ICplDocumentService.cs" company="FNF">
+// Copyright (c) FNF. All rights reserved.
+// </copyright>
+
+namespace FNF.EscrowAutomation.Services.AgentTrax.Services
+{
+    using FNF.EscrowAutomation.Services.AgentTrax.Models;
+
+    /// <summary>
+    /// Creates the lender CPL in AgentTrax, uploads it to SmartView and records the outcome of each step.
+    /// </summary>
+    public interface ICplDocumentService
+    {
+        /// <summary>Creates the lender CPL for an order in AgentTrax and records the created letters.</summary>
+        /// <param name="orchestrationId">The orchestration identifier.</param>
+        /// <param name="orderNumber">The order number.</param>
+        /// <param name="requestedDocuments">The requested documents; the CPL is created only when CPL is listed.</param>
+        /// <param name="remainingDocuments">The documents still missing from the SmartView distribution check, or null when no check ran.</param>
+        /// <param name="cancellationToken">The cancellation token.</param>
+        /// <returns>The generated letter references.</returns>
+        Task<CplGenerationResult> CreateCplAsync(
+            string orchestrationId,
+            string orderNumber,
+            IReadOnlyList<string> requestedDocuments,
+            IReadOnlyList<string>? remainingDocuments,
+            CancellationToken cancellationToken = default);
+
+        /// <summary>Downloads the generated CPL from AgentTrax, uploads it to the order's SmartView folder and records the outcome.</summary>
+        /// <param name="orchestrationId">The orchestration identifier.</param>
+        /// <param name="orderNumber">The order number.</param>
+        /// <param name="documentIds">The AgentTrax document ids returned by CreateCpl.</param>
+        /// <param name="cancellationToken">The cancellation token.</param>
+        /// <returns>The documents added in SmartView.</returns>
+        Task<CplUploadResult> UploadCplToSmartViewAsync(
+            string orchestrationId,
+            string orderNumber,
+            IReadOnlyList<string> documentIds,
+            CancellationToken cancellationToken = default);
     }
 }
 
@@ -72649,7 +72847,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("FNF")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+914f6d057519fcf2d93a2bfd205d0ebe523776d2")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+123c65da3884bcfabd6c2218e9395d373d835e24")]
 [assembly: System.Reflection.AssemblyProductAttribute("FNF Escrow Automation")]
 [assembly: System.Reflection.AssemblyTitleAttribute("FNF.EscrowAutomation.Agents.EligibilityValidation.Tests")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
@@ -72705,7 +72903,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("FNF")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+914f6d057519fcf2d93a2bfd205d0ebe523776d2")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+123c65da3884bcfabd6c2218e9395d373d835e24")]
 [assembly: System.Reflection.AssemblyProductAttribute("FNF Escrow Automation")]
 [assembly: System.Reflection.AssemblyTitleAttribute("FNF.EscrowAutomation.Agents.Rpa.Tests")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
@@ -72761,7 +72959,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("FNF")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+914f6d057519fcf2d93a2bfd205d0ebe523776d2")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+123c65da3884bcfabd6c2218e9395d373d835e24")]
 [assembly: System.Reflection.AssemblyProductAttribute("FNF Escrow Automation")]
 [assembly: System.Reflection.AssemblyTitleAttribute("FNF.EscrowAutomation.Agents.SmartView.Tests")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
@@ -72817,7 +73015,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("FNF")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+914f6d057519fcf2d93a2bfd205d0ebe523776d2")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+123c65da3884bcfabd6c2218e9395d373d835e24")]
 [assembly: System.Reflection.AssemblyProductAttribute("FNF Escrow Automation")]
 [assembly: System.Reflection.AssemblyTitleAttribute("FNF.EscrowAutomation.API.AgentTrax.Tests")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
@@ -72873,7 +73071,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("FNF")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+914f6d057519fcf2d93a2bfd205d0ebe523776d2")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+123c65da3884bcfabd6c2218e9395d373d835e24")]
 [assembly: System.Reflection.AssemblyProductAttribute("FNF Escrow Automation")]
 [assembly: System.Reflection.AssemblyTitleAttribute("FNF.EscrowAutomation.API.IntakeAPI.Tests")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
@@ -72929,7 +73127,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("FNF")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+ee5fa2beea05c20b7177cd9092f21b254de37378")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+123c65da3884bcfabd6c2218e9395d373d835e24")]
 [assembly: System.Reflection.AssemblyProductAttribute("FNF Escrow Automation")]
 [assembly: System.Reflection.AssemblyTitleAttribute("FNF.EscrowAutomation.Services.Extraction.Tests")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
@@ -72985,7 +73183,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("FNF")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+914f6d057519fcf2d93a2bfd205d0ebe523776d2")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+123c65da3884bcfabd6c2218e9395d373d835e24")]
 [assembly: System.Reflection.AssemblyProductAttribute("FNF Escrow Automation")]
 [assembly: System.Reflection.AssemblyTitleAttribute("FNF.EscrowAutomation.Services.MagenticOrchestrator.Tests")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
@@ -73041,7 +73239,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("FNF")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+ee5fa2beea05c20b7177cd9092f21b254de37378")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+123c65da3884bcfabd6c2218e9395d373d835e24")]
 [assembly: System.Reflection.AssemblyProductAttribute("FNF Escrow Automation")]
 [assembly: System.Reflection.AssemblyTitleAttribute("FNF.EscrowAutomation.Services.SmartView.Tests")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
@@ -73097,7 +73295,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("FNF")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+914f6d057519fcf2d93a2bfd205d0ebe523776d2")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+123c65da3884bcfabd6c2218e9395d373d835e24")]
 [assembly: System.Reflection.AssemblyProductAttribute("FNF Escrow Automation")]
 [assembly: System.Reflection.AssemblyTitleAttribute("FNF.EscrowAutomation.Services.SoftPro.Tests")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
@@ -73153,7 +73351,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("FNF")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+914f6d057519fcf2d93a2bfd205d0ebe523776d2")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+123c65da3884bcfabd6c2218e9395d373d835e24")]
 [assembly: System.Reflection.AssemblyProductAttribute("FNF Escrow Automation")]
 [assembly: System.Reflection.AssemblyTitleAttribute("FNF.EscrowAutomation.Services.Validation.Tests")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
@@ -73209,7 +73407,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("FNF")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+ee5fa2beea05c20b7177cd9092f21b254de37378")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+123c65da3884bcfabd6c2218e9395d373d835e24")]
 [assembly: System.Reflection.AssemblyProductAttribute("FNF Escrow Automation")]
 [assembly: System.Reflection.AssemblyTitleAttribute("FNF.EscrowAutomation.Services.ValidationEngine.Tests")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
@@ -73265,7 +73463,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("FNF")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+914f6d057519fcf2d93a2bfd205d0ebe523776d2")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+123c65da3884bcfabd6c2218e9395d373d835e24")]
 [assembly: System.Reflection.AssemblyProductAttribute("FNF Escrow Automation")]
 [assembly: System.Reflection.AssemblyTitleAttribute("FNF.EscrowAutomation.Agents.AgentTrax")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
@@ -73321,7 +73519,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("FNF")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+914f6d057519fcf2d93a2bfd205d0ebe523776d2")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+123c65da3884bcfabd6c2218e9395d373d835e24")]
 [assembly: System.Reflection.AssemblyProductAttribute("FNF Escrow Automation")]
 [assembly: System.Reflection.AssemblyTitleAttribute("FNF.EscrowAutomation.Agents.EligibilityValidation")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
@@ -73378,7 +73576,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("FNF")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+914f6d057519fcf2d93a2bfd205d0ebe523776d2")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+123c65da3884bcfabd6c2218e9395d373d835e24")]
 [assembly: System.Reflection.AssemblyProductAttribute("FNF Escrow Automation")]
 [assembly: System.Reflection.AssemblyTitleAttribute("FNF.EscrowAutomation.Agents.EntityExtraction")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
@@ -73490,7 +73688,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("FNF")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+914f6d057519fcf2d93a2bfd205d0ebe523776d2")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+123c65da3884bcfabd6c2218e9395d373d835e24")]
 [assembly: System.Reflection.AssemblyProductAttribute("FNF Escrow Automation")]
 [assembly: System.Reflection.AssemblyTitleAttribute("FNF.EscrowAutomation.Agents.HumanInLoop")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
@@ -73546,7 +73744,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("FNF")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+914f6d057519fcf2d93a2bfd205d0ebe523776d2")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+123c65da3884bcfabd6c2218e9395d373d835e24")]
 [assembly: System.Reflection.AssemblyProductAttribute("FNF Escrow Automation")]
 [assembly: System.Reflection.AssemblyTitleAttribute("FNF.EscrowAutomation.Agents.ManagerAgent")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
@@ -73602,7 +73800,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("FNF")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+914f6d057519fcf2d93a2bfd205d0ebe523776d2")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+123c65da3884bcfabd6c2218e9395d373d835e24")]
 [assembly: System.Reflection.AssemblyProductAttribute("FNF Escrow Automation")]
 [assembly: System.Reflection.AssemblyTitleAttribute("FNF.EscrowAutomation.Agents.Notification")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
@@ -73658,7 +73856,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("FNF")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+914f6d057519fcf2d93a2bfd205d0ebe523776d2")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+123c65da3884bcfabd6c2218e9395d373d835e24")]
 [assembly: System.Reflection.AssemblyProductAttribute("FNF Escrow Automation")]
 [assembly: System.Reflection.AssemblyTitleAttribute("FNF.EscrowAutomation.Agents.Rpa")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
@@ -73714,7 +73912,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("FNF")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+914f6d057519fcf2d93a2bfd205d0ebe523776d2")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+123c65da3884bcfabd6c2218e9395d373d835e24")]
 [assembly: System.Reflection.AssemblyProductAttribute("FNF Escrow Automation")]
 [assembly: System.Reflection.AssemblyTitleAttribute("FNF.EscrowAutomation.Agents.SmartView")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
@@ -73770,7 +73968,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("FNF")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+914f6d057519fcf2d93a2bfd205d0ebe523776d2")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+123c65da3884bcfabd6c2218e9395d373d835e24")]
 [assembly: System.Reflection.AssemblyProductAttribute("FNF Escrow Automation")]
 [assembly: System.Reflection.AssemblyTitleAttribute("FNF.EscrowAutomation.Agents.SoftPro")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
@@ -73927,7 +74125,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("FNF")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+914f6d057519fcf2d93a2bfd205d0ebe523776d2")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+123c65da3884bcfabd6c2218e9395d373d835e24")]
 [assembly: System.Reflection.AssemblyProductAttribute("FNF Escrow Automation")]
 [assembly: System.Reflection.AssemblyTitleAttribute("FNF.EscrowAutomation.Agents.Validation")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
@@ -73984,7 +74182,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("FNF")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+914f6d057519fcf2d93a2bfd205d0ebe523776d2")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+123c65da3884bcfabd6c2218e9395d373d835e24")]
 [assembly: System.Reflection.AssemblyProductAttribute("FNF Escrow Automation")]
 [assembly: System.Reflection.AssemblyTitleAttribute("FNF.EscrowAutomation.API.AgentTrax")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
@@ -74355,7 +74553,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("FNF")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+914f6d057519fcf2d93a2bfd205d0ebe523776d2")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+123c65da3884bcfabd6c2218e9395d373d835e24")]
 [assembly: System.Reflection.AssemblyProductAttribute("FNF Escrow Automation")]
 [assembly: System.Reflection.AssemblyTitleAttribute("FNF.EscrowAutomation.API.EntityExtraction")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
@@ -74449,7 +74647,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("FNF")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+914f6d057519fcf2d93a2bfd205d0ebe523776d2")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+123c65da3884bcfabd6c2218e9395d373d835e24")]
 [assembly: System.Reflection.AssemblyProductAttribute("FNF Escrow Automation")]
 [assembly: System.Reflection.AssemblyTitleAttribute("FNF.EscrowAutomation.API.HumanInLoop")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
@@ -74543,7 +74741,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("FNF")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+914f6d057519fcf2d93a2bfd205d0ebe523776d2")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+123c65da3884bcfabd6c2218e9395d373d835e24")]
 [assembly: System.Reflection.AssemblyProductAttribute("FNF Escrow Automation")]
 [assembly: System.Reflection.AssemblyTitleAttribute("FNF.EscrowAutomation.API.IntakeAPI")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
@@ -74579,6 +74777,36 @@ global using System.Threading.Tasks;
 
 
 =================================================
+FILE: src\API\FNF.EscrowAutomation.API.IntakeAPI\obj\Debug\net10.0\FNF.EscrowAutomation.API.IntakeAPI.MvcApplicationPartsAssemblyInfo.cs
+=================================================
+
+//------------------------------------------------------------------------------
+// <auto-generated>
+//     This code was generated by a tool.
+//     Runtime Version:4.0.30319.42000
+//
+//     Changes to this file may cause incorrect behavior and will be lost if
+//     the code is regenerated.
+// </auto-generated>
+//------------------------------------------------------------------------------
+
+using System;
+using System.Reflection;
+
+[assembly: Microsoft.AspNetCore.Mvc.ApplicationParts.ApplicationPartAttribute("Dapr.AspNetCore")]
+[assembly: Microsoft.AspNetCore.Mvc.ApplicationParts.ApplicationPartAttribute("FNF.EscrowAutomation.Aspire.ServiceDefaults")]
+[assembly: Microsoft.AspNetCore.Mvc.ApplicationParts.ApplicationPartAttribute("FNF.EscrowAutomation.Common.AgentHost")]
+[assembly: Microsoft.AspNetCore.Mvc.ApplicationParts.ApplicationPartAttribute("FNF.EscrowAutomation.Services.MagenticOrchestrator")]
+[assembly: Microsoft.AspNetCore.Mvc.ApplicationParts.ApplicationPartAttribute("FNF.EscrowAutomation.Services.UI")]
+[assembly: Microsoft.AspNetCore.Mvc.ApplicationParts.ApplicationPartAttribute("Microsoft.AspNetCore.OpenApi")]
+[assembly: Microsoft.AspNetCore.Mvc.ApplicationParts.ApplicationPartAttribute("Microsoft.Identity.Web")]
+
+// Generated by the MSBuild WriteCodeFragment class.
+
+
+
+
+=================================================
 FILE: src\API\FNF.EscrowAutomation.API.MagenticOrchestratorAPI\obj\Debug\net10.0\.NETCoreApp,Version=v10.0.AssemblyAttributes.cs
 =================================================
 
@@ -74610,7 +74838,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("FNF")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+914f6d057519fcf2d93a2bfd205d0ebe523776d2")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+123c65da3884bcfabd6c2218e9395d373d835e24")]
 [assembly: System.Reflection.AssemblyProductAttribute("FNF Escrow Automation")]
 [assembly: System.Reflection.AssemblyTitleAttribute("FNF.EscrowAutomation.API.MagenticOrchestratorAPI")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
@@ -74641,6 +74869,36 @@ global using System.Net.Http;
 global using System.Net.Http.Json;
 global using System.Threading;
 global using System.Threading.Tasks;
+
+
+
+=================================================
+FILE: src\API\FNF.EscrowAutomation.API.MagenticOrchestratorAPI\obj\Debug\net10.0\FNF.EscrowAutomation.API.MagenticOrchestratorAPI.MvcApplicationPartsAssemblyInfo.cs
+=================================================
+
+//------------------------------------------------------------------------------
+// <auto-generated>
+//     This code was generated by a tool.
+//     Runtime Version:4.0.30319.42000
+//
+//     Changes to this file may cause incorrect behavior and will be lost if
+//     the code is regenerated.
+// </auto-generated>
+//------------------------------------------------------------------------------
+
+using System;
+using System.Reflection;
+
+[assembly: Microsoft.AspNetCore.Mvc.ApplicationParts.ApplicationPartAttribute("Dapr.AspNetCore")]
+[assembly: Microsoft.AspNetCore.Mvc.ApplicationParts.ApplicationPartAttribute("FNF.EscrowAutomation.Aspire.ServiceDefaults")]
+[assembly: Microsoft.AspNetCore.Mvc.ApplicationParts.ApplicationPartAttribute("FNF.EscrowAutomation.Common.AgentHost")]
+[assembly: Microsoft.AspNetCore.Mvc.ApplicationParts.ApplicationPartAttribute("FNF.EscrowAutomation.Services.MagenticOrchestrator")]
+[assembly: Microsoft.AspNetCore.Mvc.ApplicationParts.ApplicationPartAttribute("FNF.EscrowAutomation.Services.UI")]
+[assembly: Microsoft.AspNetCore.Mvc.ApplicationParts.ApplicationPartAttribute("Microsoft.AspNetCore.OpenApi")]
+[assembly: Microsoft.AspNetCore.Mvc.ApplicationParts.ApplicationPartAttribute("Microsoft.Identity.Web")]
+
+// Generated by the MSBuild WriteCodeFragment class.
+
 
 
 
@@ -74676,7 +74934,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("FNF")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+914f6d057519fcf2d93a2bfd205d0ebe523776d2")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+123c65da3884bcfabd6c2218e9395d373d835e24")]
 [assembly: System.Reflection.AssemblyProductAttribute("FNF Escrow Automation")]
 [assembly: System.Reflection.AssemblyTitleAttribute("FNF.EscrowAutomation.API.ManagerAgent")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
@@ -74770,7 +75028,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("FNF")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+914f6d057519fcf2d93a2bfd205d0ebe523776d2")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+123c65da3884bcfabd6c2218e9395d373d835e24")]
 [assembly: System.Reflection.AssemblyProductAttribute("FNF Escrow Automation")]
 [assembly: System.Reflection.AssemblyTitleAttribute("FNF.EscrowAutomation.API.Notification")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
@@ -74864,7 +75122,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("FNF")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+914f6d057519fcf2d93a2bfd205d0ebe523776d2")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+123c65da3884bcfabd6c2218e9395d373d835e24")]
 [assembly: System.Reflection.AssemblyProductAttribute("FNF Escrow Automation")]
 [assembly: System.Reflection.AssemblyTitleAttribute("FNF.EscrowAutomation.API.Rpa")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
@@ -74958,7 +75216,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("FNF")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+914f6d057519fcf2d93a2bfd205d0ebe523776d2")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+123c65da3884bcfabd6c2218e9395d373d835e24")]
 [assembly: System.Reflection.AssemblyProductAttribute("FNF Escrow Automation")]
 [assembly: System.Reflection.AssemblyTitleAttribute("FNF.EscrowAutomation.API.SmartView")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
@@ -75144,7 +75402,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("FNF")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+914f6d057519fcf2d93a2bfd205d0ebe523776d2")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+123c65da3884bcfabd6c2218e9395d373d835e24")]
 [assembly: System.Reflection.AssemblyProductAttribute("FNF Escrow Automation")]
 [assembly: System.Reflection.AssemblyTitleAttribute("FNF.EscrowAutomation.API.SoftPro")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
@@ -75329,7 +75587,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("FNF")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+be4bd49cf7ce44aa982a63130e4d8ac7f9de405d")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+123c65da3884bcfabd6c2218e9395d373d835e24")]
 [assembly: System.Reflection.AssemblyProductAttribute("FNF Escrow Automation")]
 [assembly: System.Reflection.AssemblyTitleAttribute("FNF.EscrowAutomation.API.UI")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
@@ -75423,7 +75681,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("FNF")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+914f6d057519fcf2d93a2bfd205d0ebe523776d2")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+123c65da3884bcfabd6c2218e9395d373d835e24")]
 [assembly: System.Reflection.AssemblyProductAttribute("FNF Escrow Automation")]
 [assembly: System.Reflection.AssemblyTitleAttribute("FNF.EscrowAutomation.API.Validation")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
@@ -75516,7 +75774,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("FNF")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+914f6d057519fcf2d93a2bfd205d0ebe523776d2")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+123c65da3884bcfabd6c2218e9395d373d835e24")]
 [assembly: System.Reflection.AssemblyProductAttribute("FNF Escrow Automation")]
 [assembly: System.Reflection.AssemblyTitleAttribute("FNF.EscrowAutomation.Common.AgentHost")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
@@ -75572,7 +75830,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("FNF")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+ee5fa2beea05c20b7177cd9092f21b254de37378")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+123c65da3884bcfabd6c2218e9395d373d835e24")]
 [assembly: System.Reflection.AssemblyProductAttribute("FNF Escrow Automation")]
 [assembly: System.Reflection.AssemblyTitleAttribute("FNF.EscrowAutomation.Common.BaseRepository")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
@@ -75628,7 +75886,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("FNF")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+ee5fa2beea05c20b7177cd9092f21b254de37378")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+123c65da3884bcfabd6c2218e9395d373d835e24")]
 [assembly: System.Reflection.AssemblyProductAttribute("FNF Escrow Automation")]
 [assembly: System.Reflection.AssemblyTitleAttribute("FNF.EscrowAutomation.Common.EscrowDb")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
@@ -75687,7 +75945,7 @@ using System.Reflection;
     "ides structured logging, distributed tracing, global exception handling, and obs" +
     "ervability features for FNF Escrow Automation applications.")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+914f6d057519fcf2d93a2bfd205d0ebe523776d2")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+123c65da3884bcfabd6c2218e9395d373d835e24")]
 [assembly: System.Reflection.AssemblyProductAttribute("FNF EscrowAutomation Logging Helper")]
 [assembly: System.Reflection.AssemblyTitleAttribute("FNF.EscrowAutomation.Common.ExceptionHandler")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
@@ -75799,7 +76057,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("FNF")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+914f6d057519fcf2d93a2bfd205d0ebe523776d2")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+123c65da3884bcfabd6c2218e9395d373d835e24")]
 [assembly: System.Reflection.AssemblyProductAttribute("FNF Escrow Automation")]
 [assembly: System.Reflection.AssemblyTitleAttribute("FNF.EscrowAutomation.Connectors.AgentTrax")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
@@ -75855,7 +76113,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("FNF")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+ee5fa2beea05c20b7177cd9092f21b254de37378")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+123c65da3884bcfabd6c2218e9395d373d835e24")]
 [assembly: System.Reflection.AssemblyProductAttribute("FNF Escrow Automation")]
 [assembly: System.Reflection.AssemblyTitleAttribute("FNF.EscrowAutomation.Connectors.AzureBlobStorage")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
@@ -75911,7 +76169,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("FNF")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+ee5fa2beea05c20b7177cd9092f21b254de37378")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+123c65da3884bcfabd6c2218e9395d373d835e24")]
 [assembly: System.Reflection.AssemblyProductAttribute("FNF Escrow Automation")]
 [assembly: System.Reflection.AssemblyTitleAttribute("FNF.EscrowAutomation.Connectors.AzureKeyVault")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
@@ -75967,7 +76225,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("FNF")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+ee5fa2beea05c20b7177cd9092f21b254de37378")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+123c65da3884bcfabd6c2218e9395d373d835e24")]
 [assembly: System.Reflection.AssemblyProductAttribute("FNF Escrow Automation")]
 [assembly: System.Reflection.AssemblyTitleAttribute("FNF.EscrowAutomation.Connectors.AzureOpenAI")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
@@ -76023,7 +76281,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("FNF")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+ee5fa2beea05c20b7177cd9092f21b254de37378")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+123c65da3884bcfabd6c2218e9395d373d835e24")]
 [assembly: System.Reflection.AssemblyProductAttribute("FNF Escrow Automation")]
 [assembly: System.Reflection.AssemblyTitleAttribute("FNF.EscrowAutomation.Connectors.AzureServiceBus")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
@@ -76079,7 +76337,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("FNF")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+ee5fa2beea05c20b7177cd9092f21b254de37378")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+123c65da3884bcfabd6c2218e9395d373d835e24")]
 [assembly: System.Reflection.AssemblyProductAttribute("FNF Escrow Automation")]
 [assembly: System.Reflection.AssemblyTitleAttribute("FNF.EscrowAutomation.Connectors.AzureTableStorage")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
@@ -76135,7 +76393,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("FNF")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+ee5fa2beea05c20b7177cd9092f21b254de37378")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+123c65da3884bcfabd6c2218e9395d373d835e24")]
 [assembly: System.Reflection.AssemblyProductAttribute("FNF Escrow Automation")]
 [assembly: System.Reflection.AssemblyTitleAttribute("FNF.EscrowAutomation.Connectors.Dapr")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
@@ -76191,7 +76449,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("FNF")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+ee5fa2beea05c20b7177cd9092f21b254de37378")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+123c65da3884bcfabd6c2218e9395d373d835e24")]
 [assembly: System.Reflection.AssemblyProductAttribute("FNF Escrow Automation")]
 [assembly: System.Reflection.AssemblyTitleAttribute("FNF.EscrowAutomation.Connectors.Resilience")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
@@ -76247,7 +76505,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("FNF")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+ee5fa2beea05c20b7177cd9092f21b254de37378")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+123c65da3884bcfabd6c2218e9395d373d835e24")]
 [assembly: System.Reflection.AssemblyProductAttribute("FNF Escrow Automation")]
 [assembly: System.Reflection.AssemblyTitleAttribute("FNF.EscrowAutomation.Connectors.Rpa")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
@@ -76303,7 +76561,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("FNF")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+ee5fa2beea05c20b7177cd9092f21b254de37378")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+123c65da3884bcfabd6c2218e9395d373d835e24")]
 [assembly: System.Reflection.AssemblyProductAttribute("FNF Escrow Automation")]
 [assembly: System.Reflection.AssemblyTitleAttribute("FNF.EscrowAutomation.Connectors.SmartView")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
@@ -76359,7 +76617,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("FNF")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+ee5fa2beea05c20b7177cd9092f21b254de37378")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+123c65da3884bcfabd6c2218e9395d373d835e24")]
 [assembly: System.Reflection.AssemblyProductAttribute("FNF Escrow Automation")]
 [assembly: System.Reflection.AssemblyTitleAttribute("FNF.EscrowAutomation.Connectors.SoftPro")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
@@ -76415,7 +76673,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("FNF")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+ee5fa2beea05c20b7177cd9092f21b254de37378")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+123c65da3884bcfabd6c2218e9395d373d835e24")]
 [assembly: System.Reflection.AssemblyProductAttribute("FNF Escrow Automation")]
 [assembly: System.Reflection.AssemblyTitleAttribute("FNF.EscrowAutomation.Core.MagenticOrchestrator")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
@@ -76471,7 +76729,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("FNF")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+ee5fa2beea05c20b7177cd9092f21b254de37378")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+123c65da3884bcfabd6c2218e9395d373d835e24")]
 [assembly: System.Reflection.AssemblyProductAttribute("FNF Escrow Automation")]
 [assembly: System.Reflection.AssemblyTitleAttribute("FNF.EscrowAutomation.Core.UI")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
@@ -76583,7 +76841,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("FNF")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+ee5fa2beea05c20b7177cd9092f21b254de37378")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+123c65da3884bcfabd6c2218e9395d373d835e24")]
 [assembly: System.Reflection.AssemblyProductAttribute("FNF Escrow Automation")]
 [assembly: System.Reflection.AssemblyTitleAttribute("FNF.EscrowAutomation.Dtos.Email")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
@@ -76639,7 +76897,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("FNF")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+ee5fa2beea05c20b7177cd9092f21b254de37378")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+123c65da3884bcfabd6c2218e9395d373d835e24")]
 [assembly: System.Reflection.AssemblyProductAttribute("FNF Escrow Automation")]
 [assembly: System.Reflection.AssemblyTitleAttribute("FNF.EscrowAutomation.Dtos.MagenticOrchestrator")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
@@ -76807,7 +77065,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("FNF")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+be4bd49cf7ce44aa982a63130e4d8ac7f9de405d")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+123c65da3884bcfabd6c2218e9395d373d835e24")]
 [assembly: System.Reflection.AssemblyProductAttribute("FNF Escrow Automation")]
 [assembly: System.Reflection.AssemblyTitleAttribute("FNF.EscrowAutomation.Dtos.UI")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
@@ -76863,7 +77121,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("FNF")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+ee5fa2beea05c20b7177cd9092f21b254de37378")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+123c65da3884bcfabd6c2218e9395d373d835e24")]
 [assembly: System.Reflection.AssemblyProductAttribute("FNF Escrow Automation")]
 [assembly: System.Reflection.AssemblyTitleAttribute("FNF.EscrowAutomation.Dtos.Validation")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
@@ -76919,7 +77177,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("FNF")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+914f6d057519fcf2d93a2bfd205d0ebe523776d2")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+123c65da3884bcfabd6c2218e9395d373d835e24")]
 [assembly: System.Reflection.AssemblyProductAttribute("FNF Escrow Automation")]
 [assembly: System.Reflection.AssemblyTitleAttribute("FNF.EscrowAutomation.Services.AgentTrax")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
@@ -76975,7 +77233,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("FNF")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+ee5fa2beea05c20b7177cd9092f21b254de37378")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+123c65da3884bcfabd6c2218e9395d373d835e24")]
 [assembly: System.Reflection.AssemblyProductAttribute("FNF Escrow Automation")]
 [assembly: System.Reflection.AssemblyTitleAttribute("FNF.EscrowAutomation.Services.Extraction")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
@@ -77459,7 +77717,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("FNF")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+914f6d057519fcf2d93a2bfd205d0ebe523776d2")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+123c65da3884bcfabd6c2218e9395d373d835e24")]
 [assembly: System.Reflection.AssemblyProductAttribute("FNF Escrow Automation")]
 [assembly: System.Reflection.AssemblyTitleAttribute("FNF.EscrowAutomation.Services.MagenticOrchestrator")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
@@ -77517,7 +77775,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("FNF")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+ee5fa2beea05c20b7177cd9092f21b254de37378")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+123c65da3884bcfabd6c2218e9395d373d835e24")]
 [assembly: System.Reflection.AssemblyProductAttribute("FNF Escrow Automation")]
 [assembly: System.Reflection.AssemblyTitleAttribute("FNF.EscrowAutomation.Services.Rpa")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
@@ -77573,7 +77831,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("FNF")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+ee5fa2beea05c20b7177cd9092f21b254de37378")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+123c65da3884bcfabd6c2218e9395d373d835e24")]
 [assembly: System.Reflection.AssemblyProductAttribute("FNF Escrow Automation")]
 [assembly: System.Reflection.AssemblyTitleAttribute("FNF.EscrowAutomation.Services.SmartView")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
@@ -77629,7 +77887,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("FNF")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+914f6d057519fcf2d93a2bfd205d0ebe523776d2")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+123c65da3884bcfabd6c2218e9395d373d835e24")]
 [assembly: System.Reflection.AssemblyProductAttribute("FNF Escrow Automation")]
 [assembly: System.Reflection.AssemblyTitleAttribute("FNF.EscrowAutomation.Services.SoftPro")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
@@ -77685,7 +77943,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("FNF")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+914f6d057519fcf2d93a2bfd205d0ebe523776d2")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+123c65da3884bcfabd6c2218e9395d373d835e24")]
 [assembly: System.Reflection.AssemblyProductAttribute("FNF Escrow Automation")]
 [assembly: System.Reflection.AssemblyTitleAttribute("FNF.EscrowAutomation.Services.UI")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
@@ -77741,7 +77999,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("FNF")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+914f6d057519fcf2d93a2bfd205d0ebe523776d2")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+123c65da3884bcfabd6c2218e9395d373d835e24")]
 [assembly: System.Reflection.AssemblyProductAttribute("FNF Escrow Automation")]
 [assembly: System.Reflection.AssemblyTitleAttribute("FNF.EscrowAutomation.Services.Validation")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
@@ -77798,7 +78056,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("FNF")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+ee5fa2beea05c20b7177cd9092f21b254de37378")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+123c65da3884bcfabd6c2218e9395d373d835e24")]
 [assembly: System.Reflection.AssemblyProductAttribute("FNF Escrow Automation")]
 [assembly: System.Reflection.AssemblyTitleAttribute("FNF.EscrowAutomation.Services.Validation.CPL")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
@@ -78500,7 +78758,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("FNF")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+ee5fa2beea05c20b7177cd9092f21b254de37378")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+123c65da3884bcfabd6c2218e9395d373d835e24")]
 [assembly: System.Reflection.AssemblyProductAttribute("FNF Escrow Automation")]
 [assembly: System.Reflection.AssemblyTitleAttribute("FNF.EscrowAutomation.Services.ValidationEngine")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
@@ -78568,7 +78826,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("FNF")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+914f6d057519fcf2d93a2bfd205d0ebe523776d2")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+123c65da3884bcfabd6c2218e9395d373d835e24")]
 [assembly: System.Reflection.AssemblyProductAttribute("FNF Escrow Automation")]
 [assembly: System.Reflection.AssemblyTitleAttribute("FNF.EscrowAutomation.Aspire.AppHost")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
@@ -78626,7 +78884,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("FNF")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+914f6d057519fcf2d93a2bfd205d0ebe523776d2")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+123c65da3884bcfabd6c2218e9395d373d835e24")]
 [assembly: System.Reflection.AssemblyProductAttribute("FNF Escrow Automation")]
 [assembly: System.Reflection.AssemblyTitleAttribute("FNF.EscrowAutomation.Aspire.ServiceDefaults")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
