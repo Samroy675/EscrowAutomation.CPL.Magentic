@@ -1,0 +1,1190 @@
+
+
+ 
+ 
+ 
+
+
+
+
+
+
+ 
+GenAI Escrow Automation
+CT IL Lombard CPL & Wire Instructions
+Business Requirements Document
+ 
+Date 11/6/2026
+Version 1.0
+ 
+ 
+ 
+ 
+Written by: FNF India
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+Table of Contents
+Document Approvals	3
+Document Revisions	3
+1.	Introduction	4
+1.1	Objectives	4
+1.2	Background	4
+1.3	Automation Opportunity	4
+1.4	CT IL Lombard Process Overview	4
+1.5	In-Scope - Phase 1	6
+1.6	Out of Scope	7
+1.7	Key Stakeholders	8
+1.8	Process Matrix	8
+1.9	Assumptions & Constraints	9
+1.10	Risks	9
+2.	As-Is Process Flow and Steps	10
+2.1	Full Set Purchase and Residential: Process Steps and Validation	10
+2.2	Full Set Refinance and Residential: Process Steps and Validation	34
+3	Proposed To-Be Process	37
+A.	Request Intake & Information Extraction	38
+B.	Operations Review – AI Extracted Information (HITL)	38
+C.	Initial SmartView & Distribution Tracking Validation	39
+D.	SPS Order Retrieval & Automated Business Validation	39
+E.	SPS Order Updates	40
+F.	Document Generation & Publishing	41
+G.	Final Document Distribution	41
+H.	Process Completion	42
+4	Exception Scenarios – Routing to Manual Processing	43
+5	Appendix	44
+4.1	CT IL Lombard CPL and Wire Instructions As-Is Flow	44
+4.2	AHT and Volume Confirmation Email from Ops	44
+4.3	CT IL Signature Details	44
+4.4	MLR Email Body Template	44
+4.5	E&O Document	44
+4.6	Email Samples	45
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+Document Approvals
+
+Date	Version	Approver Name	Organization
+(Dept.)	Comments
+11/6/2026	V1.0	Meghanath Mule	FNF INDIA - SEZ - ESCROW SERVICES 2	 
+				
+
+
+Document Revisions
+
+Date	Version	Author	Organization
+(Dept.)	Comments
+8/18/2026	0.1	Ana Shrivastav	ADM	Initial Draft
+8/25/2026	0.2	Ana Shrivastav	ADM	Made updates to:
+•	Section 1.5,1.6,1.9 and 1.10
+•	Section 2
+•	Section 3
+To incorporate new requirements on ALTA Commitment, SPS Alerts, Order Suffixes, Tax Bill upload to SmartView, MLR Signature, Manual Sorting and Moving of Eligible emails, Duplicate and Multiple Emails
+Added new Section 4 Exception Scenarios
+
+8/25/2026	0.3	Ana Shrivastav	ADM	Made updates to:
+•	Section 2.1 : 2.1.36 - Added additional current steps for ALTA Commitment check before distribution
+9/16/2026	0.4	Ana Shrivastav	ADM	Made Updates to:
+•	Section 1.5, 1.6, 1.7, 1.9,1.10, 2.1, 3, 4
+To incorporate Email automation and classification, Tax bill automation via County Tax Websites, Distribution of other documents when ALTA Commitment is incomplete, New SmartView Email template
+11/5/2026	0.5	Ana Shrivastav	ADM	Made Updates to:
+Section 1.5, 1.6, 2.1, 3
+ To incorporate the ‘Lender Contact’ process update in In-Scope and As-is and To-be steps. Added ‘Contract’ process update in the Out-of-Scope.
+				
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ 
+1.	Introduction
+1.1	Objectives
+The objective of this BRD is to define the business and functional requirements for automating the CT IL Lombard Closing Protection Letter (CPL) and Wire Instruction distribution process currently performed manually by the Operations team using SPS, agentTRAX, County Website and SmartView applications. This Automation aims to identify opportunities for workflow standardization, evaluate automation feasibility for rule-based validations and document distribution activities, and establish a scalable framework for future CPL office automation initiatives.
+The objective of this Business Requirements Document is to define the business and functional requirements for automating the ‘CT IL Lombard CPL & Wire Instruction’ process, including the validation of lender requests, generation and retrieval of lender requested documents, document publishing, and distribution activities. While the process is commonly referred to as the CPL & Wire Instruction Process, the actual scope extends beyond CPL and Wire Instruction generation. Depending on the lender request, the processor may generate and distribute a combination of documents such as the ALTA Commitment, Wire Instructions, Closing Protection Letter, E&O Insurance, Tax Bill, Closing Disclosure/Borrower Closing Disclosure or Commercial Settlement Statement (Master Statement), Initial Fee Quote or Corporate Invoice, along with any additional customer-specific documents requested through the email.
+The automation aims to reduce manual effort, improve processing accuracy, standardize business-rule execution, minimize turnaround time, and improve operational efficiency while supporting the state-specific business requirements for the CT IL Lombard operation.
+1.2	Background
+FNFI Operations Team provides information technology enabled services covering business support services, operation support services, transaction processing services, data processing services, etc. One of the processes within these categories is preparation of CPL and Wire Instructions for a said Order Number. This process is spread across 29 offices (Active: 25, Discontinued: 4). 
+Supported States: CA, IL, IN, KS, MI, OH, OR, WA, WI
+CPL Requestor: Onshore Escrow Processing Units, Settlement Agents
+CPL Request Method: SPS Queue (Task Notes), Emails
+CPL Workflow Type: CPL Only Generation, CPL + Wire Instruction Generation, CPL + Wire Instruction + Multiple Document Generation/Distribution
+1.3	Automation Opportunity
+Currently the CPL & Wire Instruction generation process is manual and handled across multiple applications starting from Outlook, SPS, agentTRAX, County Websites and ending at Smartview (SVO). For this Automation Opportunity, shortlisted process is CT IL Lombard CPL & Wire Instruction office, as it falls under the CPL + Wire Instruction + Multiple Document Generation/Distribution category, and also sets the scope for this project. 
+CT IL Lombard follows an email-driven, request-based document generation process, where the processor reviews the lender request and generates or retrieves only the documents specifically requested by the lender. The processor validates and updates the required information in SPS, generates the Lender CPL through AgentTRAX, retrieves the remaining documents from SPS, SmartView, or County Tax websites, and publishes them to SmartView. The complete document package is then distributed to the lender or attorney based on the instructions provided in the request
+Based on the SME walkthrough and process analysis, the workflow contains several repetitive and rule-based activities requiring frequent navigation between systems and manual validations. These manual touchpoints increase processing time, dependency on experienced users, and the risk of operational errors, especially during rush requests. Through automation, the process can be streamlined by reducing manual effort, improving SLA adherence, standardizing document generation activities, and enhancing operational efficiency.
+Sr.No.	Sub Process Name	Application Used	State	Jan-26	Feb-26	Mar-26	Apr-26	May-26	Jun-26	Jul-26	Aug-26	Head Count	Avg Handling Time
+														
+1	CT IL Lombard CPL & Wire Instruction	SPS | SVO | AgentTrax |County Tax Websites	IL	2,295	3,153	3,928	3,890	4,336	4,598	4,830	4,207	5.7	15 Mins	
+														
+
+1.4	 CT IL Lombard Process Overview
+The CT IL Lombard document generation process is an email-driven lender request process. All requests are received in the shared Outlook Lender Request Mailbox (RMB), where the processor manually reviews each incoming email and categorizes it into the appropriate request folder before initiating processing. The request type determines the validation activities, documents to be generated, and distribution process. 
+
+ 
+A.	Request Categories
+i.	Full Set Requests 
+•	Full Set requests require the generation, retrieval, and distribution of a complete lender document package
+•	Depending on the transaction type, the package generally consists of: 
+Transaction Type	Full Set Request Folder
+	Purchase	Refinance
+Residential	Alta Commitment	Alta Commitment
+	Closing Disclosure	Borrower Closing Disclosure
+	Wire Instructions	Wire Instructions
+	Closing Protection letter (CPL)	Closing Protection letter (CPL)
+	E&O	E&O
+	Tax Bill	Tax Bill
+	Invoices	Corporate Invoice
+Commercial	Master Statement (CSS)	Master Statement (CSS)
+	Alta Commitment	Alta Commitment
+	Wire Instructions	Wire Instructions
+	Closing Protection letter (CPL)	Closing Protection letter (CPL)
+	E&O	E&O
+	Tax Bill	Tax Bill
+	Invoices	Corporate Invoice
+
+ii.	CPL / Wire / Prelim Requests 
+•	These requests require the generation, and distribution of only the documents specifically requested by the lender, such as: 
+	Closing Protection Letter (CPL) 
+	Wire Instructions 
+	Closing Disclosure (CD)
+•	No additional documents are generated unless explicitly requested. 
+iii.	Revision Requests 
+•	These requests involve modifications to information previously processed for an Order, such as: 
+	Buyer / Borrower Details 
+	Lender Details 
+	Property Address 
+	Loan Number 
+	Loan Amount 
+	Proposed Insured Clause 
+•	The documents regenerated depend on the nature of the revision requested:
+ 
+iv.	On-demand Documents: These are generated or distributed only when specifically requested in the lender email:
+	Plat Map
+	Survey Map
+	Earnest Money Deposit (EMD) Receipt
+	License ID / Agency License Information
+	Chain of Title (e.g., 24-month chain)
+
+
+B.	AHT and Volume shared by FNFI Ops Team
+Average Handling Time (AHT)
+Process	AHT (in minutes)
+Full Set Requests	0:12:00
+CPL/Wire/Prelim Requests	0:05:00
+Revision Requests	0:06:00
+
+
+
+
+
+Approximate Volume Distribution
+Process	Approx. Volume %
+Full Set Requests	45%
+CPL/Wire/Prelim Requests	20%
+Revision Requests	35%
+
+
+Refer Section 4.2 AHT and Volume Confirmation Email from Ops to view the email discussion with FNFI Ops team on AHT and Volume details.
+1.5	In-Scope - Phase 1
+•	Automation of CT IL Lombard Residential Full Set Requests for: 
+	Purchase transactions 
+	Refinance transactions 
+•	Automated orchestration of the end-to-end Phase 1 Full Set workflow
+•	Development of a new Web UI for ‘Human In the Loop (HITL)’ review
+•	Generation and distribution of only below documents:
+Transaction Type	Full Set Request Folder
+	Purchase	Refinance
+Residential	Alta Commitment	Alta Commitment
+	Closing Disclosure	Borrower Closing Disclosure
+	Wire Instructions	Wire Instructions
+	Lender Closing Protection letter (CPL)	Lender Closing Protection letter (CPL)
+	E&O	E&O
+	Tax Bill	Tax Bill
+	Invoices	Corporate Invoice
+
+A.	Email Intake & Classification: Email Automation & Intake Service
+•	The automation will monitor the CT IL Lombard Resource Mailbox (RMB) RMB-MetroLenderReq’ read incoming emails and attachments, identify and classify Full Set Requests, and move eligible requests to the designated Automation folder for further processing
+•	Extraction of applicable email and attachment information
+	Identification of applicable information such as: 
+	Order Number 
+	Request Type 
+	Transaction Type 
+	Requested Documents 
+	Buyer/Borrower details 
+	Lender details 
+	Email Sender Details
+	Loan information 
+	Other applicable processing instructions. 
+•	If a new or updated email is received for the same Order Number with information or instructions different from the initial request already in the automation folder, the automation will be able to identify and process the updated request, accordingly, including scenarios where automation for the initial request is already in progress, if required
+
+B.	Human-in-the-Loop: Web HITL UI
+•	Presentation of AI-extracted information to authorized Operations users for validation
+•	Operations ability to:
+	Approve extracted information
+	Modify/correct extracted information
+	Reject the request from automated processing where applicable
+•	Capture of original AI-extracted values and user-modified values for auditability and extraction-accuracy measurement
+•	Role/group-based access to the Human-in-the-Loop interface
+•	Prioritization of applicable Rush requests requiring Operations action, subject to the finalized implementation approach
+
+C.	SmartView Processing: UI Automation & Background Services
+•	Login and Search/access of the applicable SmartView Order
+•	Review of Distribution Tracking to determine whether requested documents have previously been distributed
+•	Identification of: 
+	Complete Distribution 
+	Partial Distribution 
+	No Distribution 
+•	Determination of documents requires further generation/distribution 
+•	Validation of applicable document availability 
+•	Handling of the applicable annual E&O Insurance document
+•	Publication/upload of ‘E&O 2026’ document to configured SmartView folders. This is a static document shared by onshore and gets renewed yearly
+•	Final distribution of the applicable Full Set document package by selecting Email/fax option, adding template ‘MLR’, ‘O-CC-Lender Distribution’, adding ‘Signature’ populating ‘To’, ‘From’ and ‘Email Body’ and click on Send
+•	Upload of the original lender request email and applicable attachments into the designated SmartView folder
+	Email: Transmittals folder
+	Email Attachment: Title Request in Open Order folder, Contract in Website Castle Connect folder
+	For uploaded Email, change the Document Type to ‘Email/Correspondence - Offshore’
+
+D.	Tax Bill Validation, Generation, Rename and SmartView Upload: UI Automation & Background Services
+•	Validate whether an existing Tax Bill is available in SmartView. If the file name indicates that both installments have a status of “Paid,” use the existing Tax Bill for distribution. If either installment has a status other than “Paid,” generate and download a new Tax Bill from the applicable County Tax Website
+•	If an eligible Tax Bill is not available in SmartView, generate and download a new Tax Bill from the applicable County Tax Website
+•	Identify the applicable County Tax Website based on the property county in SPS
+•	Navigate to the applicable County Tax Website and search for the property using the APN or Property Address, as applicable for the respective county
+•	Download the current-year Tax Bill in PDF format
+•	Rename the file as ‘Tax Bill [Year] 1st [Installment Status] and 2nd [Installment Status]’; Status Example: Paid, Payable, Delinquent, Sold
+•	If any previous year installment status says ‘Delinquent’, ‘Sold’, download the related Tax Bills for SmartView upload
+•	If Tax Amount reflects as $0, validate ALTA Commitment to determine whether the taxes have not yet been billed. If the taxes are simply not billed, the tax amount should be recorded as Zero. However, if the ALTA Commitment indicates that the property is Exempt, proceed based on the exemption details disclosed in the commitment
+•	Upload the renamed Tax Bill to Accounting> Preliminary Figures folder
+•	Tax Bill generation will be automated for below Counties, using following County Tax Website:
+
+Sr. No.	Counties	County Website Link	Public Website (Yes/No)	Sign-in Required (Yes/No)
+1	Cook	Cook County Treasurer's Office - Chicago, Illinois
+Yes	No 
+2	Will	INQUIRE REAL ESTATE TAX INFO
+Yes	No 
+3	DuPage	DuPage County, IL Property Tax Information - PIN Search
+Yes	No 
+4	Kane	Kane County Property Tax Inquiry
+Yes	No 
+5	Kendall	Kendall County Property Tax Inquiry
+Yes	No 
+6	Lake	Current Payment Status | Lake County, IL
+Yes	No 
+7	McHenry	McHenry County Property Tax Inquiry
+Yes	No 
+8	Grundy	Grundy County Property Tax Inquiry
+Yes	No 
+9	DeKalb	DeKalb County Property Tax Inquiry
+Yes	No 
+
+E.	SPS Processing: Read and Update APIs
+•	Retrieval of applicable SPS Order information through the approved integration mechanism for IL instance and ‘Central Coordinating’ profile
+•	Retrieval of applicable SPS Order Notes to identify any Alerts & Pop-ups added to the Order before processing the order in SPS
+•	Retrieve and validate the SPS Order Status before further processing
+•	Only orders with an SPS Order Status of “In-Process” will be processed by the automation. Orders with any other status, including “Hold” or “Closed,” will be excluded from the automation workflow as per the defined business rule
+•	Automated validation of approved lender-request information against SPS information using configured business rules. 
+•	Applicable Purchase/Refinance validations including: 
+	Property Information 
+	Buyer/Borrower Information 
+	Lender Information 
+	Loan Number/Loan ID 
+	Loan Amount 
+	Sales Price, where applicable 
+	Proposed Insured 
+	Settlement Agent 
+	Other approved Full Set business validations 
+•	Identification of applicable SPS fields requiring updates
+•	Update of applicable SPS Order fields based on approved extracted information and configured business rules
+•	Update of applicable SPS Requested Tasks ‘L Title Requirements Received and L Prelim Docs’ statuses upon successful completion
+•	Update of ‘Past Due Taxes’ and ‘Sold Taxes-EOR Required’, if applicable
+
+F.	CPL Document Generation & Processing: AgentTRAX API Service
+•	Settlement Agent validation required for CPL generation
+•	Lender Details Validation required for CPL generation
+•	Generation of applicable Lender CPL through AgentTRAX
+•	Distribution of Lender CPL to SmartView
+
+G.	 Document Generation & Processing: RPA Bot
+•	Generation/publication of below Full Set documents from SPS:
+Transaction Type	Full Set Request Folder
+	Purchase	Refinance
+Residential	Alta Commitment	Alta Commitment
+	Closing Disclosure	Borrower Closing Disclosure
+	Wire Instructions	Wire Instructions
+	Tax Bill	Tax Bill
+	Invoices	Corporate Invoice
+
+•	Transaction-specific document selection for Residential Purchase and Refinance
+•	Validate the ALTA Commitment before distribution. If the ALTA Commitment contains the message “This commitment is not complete. Please complete effective date”, consider the ALTA Commitment incomplete
+•	If the ALTA Commitment is incomplete, exclude the ALTA Commitment and Tax Bill from distribution and continue processing/distributing the remaining eligible Full Set documents as per the defined business rules
+•	If the ALTA Commitment is complete, include it along with the other applicable Full Set documents for distribution
+•	Publish the final eligible document set to SmartView for subsequent processing/distribution
+
+H.	Exception & Failure Handling
+•	Configured automated retry mechanism for applicable technical/system failures
+•	Notification/action item to Operations after automated retries are exhausted
+•	Ability for Operations to take over and complete the remaining process manually where automation cannot continue
+•	Handling of business exceptions requiring Operations intervention
+•	Recording processing status and applicable exception information
+1.6	Out of Scope
+A.	Emails and Order Suffixes
+•	Orders with NC, NR, RL, ROS, RWI, -T, -S, -JR suffixes
+•	Full Set emails with 2nd Lien Scenarios
+•	Full Set emails with Purchase Contracts as an attachment
+
+B.	Request / Process Types
+•	Commercial Full Set Requests:
+Transaction Type	Full Set Request Folder
+	Purchase	Refinance
+Commercial	Master Statement (CSS)	Master Statement (CSS)
+	Alta Commitment	Alta Commitment
+	Wire Instructions	Wire Instructions
+	Closing Protection letter (CPL)	Closing Protection letter (CPL)
+	E&O	E&O
+	Tax Bill	Tax Bill
+	Invoices	Corporate Invoice
+
+•	Standalone CPL / Wire / Prelim Requests
+•	Revision Requests
+•	Any request that does not meet the configured Residential Full Set Purchase/Refinance Phase 1 eligibility criteria
+•	Other CT IL Lombard transaction/request types not explicitly included within Phase 1
+•	Processes belonging to other offices/states
+
+C.	Manual Business Activities
+•	Business clarification with: 
+	Lenders 
+	Attorneys 
+	Onshore teams 
+	Other external/business stakeholders
+•	Business decisions requiring human judgement where an approved deterministic business rule has not been defined
+•	Resolution of business discrepancies requiring clarification from another team
+•	Manual processing of requests rejected or excluded from Phase 1 automation
+•	Distribution of ALTA Commitment and Tax Bill, when the document says “This commitment is not complete. Please complete effective date”.
+
+D.	Supporting Documents
+•	Email requests containing any of the below On-demand Documents:
+	Plat Map
+	Survey Map
+	Earnest Money Deposit (EMD) Receipt
+	License ID / Agency License Information
+•	Creation of documents owned/generated by other upstream business teams where CT IL Operations only consumes/distributes the document 
+•	Tax Bill generation for any other counties than Cook, Will, DuPage, Kane, Kendall, Lake, McHenry, Grundy, DeKalb
+
+E.	Phase 2 Functionality
+•	Business rules, document variations and processing logic specific to: 
+	Commercial Full Set 
+	CPL/Wire/Prelim 
+	Revision Requests
+1.7	Key Stakeholders
+
+Stakeholders	Role	Email ID
+Deepak Kar	Process Owner	Deepak.Kumar@fnf.com
+Pradeep Kumar	SME	PradeepKumar.G@fnf.com
+Deepak Kar	Process Reviewer / Approver	Deepak.Kumar@fnf.com
+
+1.8	 Process Matrix
+
+Sr.No.	Item	Description
+1	Process Full name	CT IL Lombard CPL & Wire Instruction
+2	Process Area	Operations
+3	Department	Escrow Services
+4	Process brief description (Operation, activity, outcome)	 The CT IL Lombard Full Set process involves reviewing email lender requests, validating order information, and generating the required title and escrow documents, including CPL, Wire Instructions, Commitment, Fee/Settlement documents, E&O, and Tax documents. The completed document package is then published and distributed to the applicable recipients through SmartView.
+5	Role(s) required for performing the process	Analyst
+6	Process schedule and frequency	Daily
+7	# Of items processed /reference period	4207/Monthly
+8	Transaction volume during peak	667
+9	Average handling time per item	~15 minutes
+10	SLA	2 hours
+11	Rush Request SLA	1 hour
+12	Input data	Email
+13	Output data	Smartview Document Distribution
+
+1.9	Assumptions & Constraints
+Assumptions
+•	Phase 1 automation will cover only CT IL Lombard Residential Full Set – Purchase and Refinance requests; all other request types will continue to be processed manually
+•	Operations will provide, validate, and formally approve all applicable business rules, process variations, document requirements, SPS Alert actions, and exception scenarios before implementation
+•	Required access to RMB, SPS, SmartView, AgentTRAX, and other dependent applications/services will be available to the automation
+•	Required APIs, application interfaces, service accounts, credentials, and system permissions will remain available and stable during development, testing, and production
+•	Automation will read incoming requests from the RMB, identify and classify eligible Residential Full Set – Purchase and Refinance requests, and move them to the designated Automation folder for further processing
+•	Operations will validate the AI-extracted information through HITL before the request proceeds to downstream automated processing
+•	Once the AI-extracted information is approved, subsequent validations and SPS updates will be performed automatically based on Operations-approved deterministic business rules
+•	Only SPS Orders with an Order Status of “In-Process” will be eligible for automation processing. Orders with any other status will be excluded from the automation workflow as per the defined business rule
+•	Operations will continue to perform activities requiring manual business judgement or external clarification
+•	For in-scope counties, the automation will generate the applicable Tax Bill from the County Tax website, rename it as per the defined naming convention, and upload it to the applicable SmartView folder
+•	Required documents owned/generated by other teams will be available in the applicable systems when required for Full Set processing
+•	The ALTA Commitment available for processing is expected to be complete, including the applicable Effective Date; incomplete Commitments will require manual Operations intervention
+•	If the ALTA Commitment is identified as incomplete based on the defined validation rule, the automation will exclude the ALTA Commitment and continue processing/distributing the remaining eligible Full Set documents as per the applicable business rules
+•	Operations users will complete action requests requiring human intervention within the applicable business SLA
+•	The SmartView profile used by automation will have all required Settlement Agent signature templates configured and maintained for automated distribution
+•	Operations will provide and maintain the latest approved E&O document, template email-body/notes, Settlement Agent signature mappings, and other applicable reference/configuration inputs
+•	Any material changes to the process, applications, business rules, templates, alerts, or distribution requirements will be communicated through the agreed change-management process
+•	Phase 1 solution components will be designed with future extensibility for subsequent CT IL request types; however, Phase 2 functionality will not be implemented or tested as part of Phase 1
+Constraints
+•	Phase 1 automation is limited to CT IL Lombard Residential Full Set – Purchase and Refinance requests
+•	Automation will read incoming requests from RMB, identify and classify eligible Residential Full Set – Purchase and Refinance requests, and move them to the designated Automation subfolder for further processing. Classification is dependent on the approved business rules and request patterns/variations provided by Operations
+•	AI-based information extraction cannot guarantee 100% accuracy; therefore, Human-in-the-Loop validation is required before downstream processing
+•	Automation capability depends on the functionality, availability and data exposed through SPS, SmartView, AgentTRAX, Email Intelligence and other supporting services
+•	Certain activities remain dependent on UI and RPA automation where the required functionality is not available through APIs
+•	SPS Order Note automation for Alerts & Pop-ups is limited to known scenarios for which Operations has provided the corresponding business rule/action. New or unidentified alerts may require manual processing
+•	Automation is dependent on the completeness of prerequisite documents; incomplete mandatory documents, including an ALTA Commitment with a missing Effective Date, cannot be resolved by the automation and will require manual processing
+•	If the ALTA Commitment is identified as incomplete based on the defined validation rule, the automation will not distribute the ALTA Commitment or Tax Bill. The remaining eligible Full Set documents will continue to be processed and distributed as per the defined business rules
+•	County Tax Bill generation/validation through County Tax websites is limited to the identified in-scope counties and is dependent on the availability, accessibility and stability of the respective public County Tax websites. Changes to website UI, search criteria, APN formats or website availability may impact automation processing
+•	Automation processing is limited to SPS Orders with an Order Status of “In-Process.” Orders with any other status will be excluded from automation processing as per the defined business rule
+•	Requests requiring on-demand/additional documents, NR, NC, RL, ROS, RWI, -T, -S, -JR files, Buyer & Seller CPL, or other Phase 1 exclusions will continue to require manual processing
+•	Business exceptions requiring judgement or clarification from Lenders, Attorneys, Onshore or other business teams cannot be independently resolved by automation
+•	Overall processing time for exceptions and activities requiring Operations intervention will remain dependent on Operations availability and external response times
+1.10	Risks
+•	Incorrect or incomplete AI-extracted information may result in incorrect downstream processing if not identified during the HITL review
+•	Incorrect identification or classification of eligible Full Set, duplicate, updated, or out-of-scope emails by the automation may result in incorrect requests being moved to the Automation folder and subsequently processed till HITL review
+•	Multiple/updated emails received for the same Order may contain conflicting or changed instructions, potentially impacting processing if the requests are not correctly correlated
+•	Incomplete, ambiguous, or changing business rules, including SPS Alert handling rules, may result in incorrect automated validations, SPS updates, document generation, or exception handling
+•	New or unidentified SPS Alerts for which an approved business action has not been defined may result in the request being routed for manual processing
+•	Failure or unavailability of dependent applications, APIs, Citrix, RPA, UI Automation, or supporting services may interrupt automated processing and impact SLA
+•	Delays in HITL actions or other Operations interventions may increase overall turnaround time and impact operational SLA
+•	Changes to application screens, APIs, interfaces, document templates, folder structures, signature configurations, or business processes may require corresponding automation changes
+•	Slow response time, intermittent availability, downtime, or performance issues on County Tax websites may increase Tax Bill generation time and consequently impact overall automation completion time and SLA
+•	Changes to County Tax website UI, navigation, APN search format, search criteria, or document download behavior may impact Tax Bill automation and require corresponding automation changes
+•	Missing, incorrect, or outdated mandatory/reference documents and configurations, including E&O documents, MLR templates, or Settlement Agent signatures, may impact document generation/distribution
+•	Incorrect identification of an incomplete ALTA Commitment may result in incorrect inclusion or exclusion of the ALTA Commitment and Tax Bill during Full Set distribution
+•	Unhandled business exceptions or newly identified process variations may require manual takeover by Operations, reducing the expected automation benefit
+
+
+
+
+
+
+
+
+
+
+
+
+
+2.	As-Is Process Flow and Steps
+•	Residential Full Set: Purchase
+ 
+Note – Kindly refer Section 4.1 CT IL Lombard CPL and Wire Instructions As-Is Flow to view the detailed current process flow 
+
+A.	CT IL Lombard CPL & Wire Instructions As-is Process
+2.1	Full Set Purchase and Residential: Process Steps and Validation
+2.1.1.	Navigate to Outlook and check ‘RMB-MetroLenderReq’. Check the requests received under sub-folder ‘Full Set Requests’
+
+ 
+
+2.1.2.	Copy the Order Number or Property Address or Loan Number, and check in RMB if any duplicate, multiple email already exists. 
+
+ 
+ 
+
+ 
+
+2.1.3.	Select the email request post the validation, team member assigns it to their name
+ 
+
+
+2.1.4.	Open the attached ‘Title Request’ Form and determine the documents required for the Full Set request and locate the ‘Requested Documents’ section to understand the types of documents that needs to be generated as part of this request. Keep the Title Request document open for comparison and validations
+
+The Title Request form has different formats and is mostly a 1-3 page document. In certain cases, it can be a package of 50+ pages.
+
+ 
+
+ 
+
+
+
+2.1.5.	Copy the Order Number from the email subject line. Only Order Numbers with two letter suffix are processed by the CT IL Lombard team. If the Order Number has three letter suffix, it belongs to the EM (Earnest Money) team and should not be processed by the CPL team
+
+ 
+
+Team also received Orders with below suffixes:
+•	NR – If email is sent by Title Update team, team can generally complete the request, but can reach out to the onshore team
+•	NC - If the Settlement Agent is still NC (chicagocommercial@ctt.com), team seek clarification with them on request handling. If the NC is not ChicagoCommercial OR if there's a message in the body of the email saying which office they're closing with – team needs to reach out in the chat. Team can almost always complete these requests, they just need to apply a code
+•	RLC Files (-RL, -ROS, -RWI) - If the Settlement Agent is still with RL, team can seek clarification to CTRLC@ctt.com. If the Settlement Agent is any other standard CT office, team can work on these requests 
+•	-T, -S, -JR – The requests with these suffixes in Order number gets forwarded to Home Equity team
+
+2.1.6.	Login to SmartView, and search for the Order by pasting the Order Number
+
+ 
+
+2.1.7.	Order Documents open, Navigate to Action, and click on ‘Distribution Tracking’
+
+ 
+
+2.1.8.	Validate if any of the requested documents were recently distributed to attorneys/lenders, this is to the to prevent duplicate processing. If documents have already been distributed, review the previous distribution before proceeding; otherwise continue with processing. In this demo, there were no documents generated earlier.
+
+ 
+
+2.1.9.	Login to SPS through Citrix, and select IL instance
+ 
+
+2.1.10.	Select Current Profile as ‘Central Coordinating’
+ 
+
+2.1.11.	Locate the order in SPS using the Order Number, Property Address, Loan Number, or Borrower Name, as applicable. Proceed only if SPS Order Status is ‘In-process’, if the status is ‘Hold’ or ‘Closed’, reach out to onshore team
+ 
+
+2.1.12.	Validate if any SPS Alert pops-up for this file, act according to the message in the Alert.
+
+ 
+
+ 
+
+2.1.13.	Else Navigate to the Order Entry screen, and review the Property Address, City, State and Zip Code
+Validation: 
+•	If SPS Property Address is an exact match with Title-Request Property Address, continue with processing steps
+•	If Address mismatch is due to below, Update the Title Request property address to SPS, to fix the above errors
+	Typographical errors
+	Missing suite/unit numbers
+	Missing street suffixes 
+(e.g., Avenue, Drive, Road)
+	Standardized abbreviations 
+(e.g., Avenue to Ave,
+ Suite to Ste)
+•	If Address mismatch is due to below, send clarification to onshore team
+	Complete Property Address Change
+	Property Substitutions
+ 
+
+ 
+
+2.1.14.	Review the Sales Price against the Title Request Form
+Validation: 
+•	If SPS Sales Price matches with Title Request Form, proceed with next processing steps
+•	If SPS Sales Price mismatches with Title Request Form, contact Attorney for clarification and don’t update the SPS Sales Price field, and it’s a hard stop for Purchase-Full Set Requests
+ 
+
+ 
+
+2.1.15.	Review the ‘Principal Amount of Loan’ against the Title Request Form
+Validation: 
+•	If SPS Principal Amount of Loan matches with Title Request Form, proceed with next processing steps
+•	If SPS Principal Amount of Loan mismatches with Title Request Form, consider the Title Request form as the source of truth and update the SPS Principal Amount of Loan
+
+ 
+
+ 
+
+2.1.16.	Navigate Order Contacts screen and click on Buyer/Borrower
+
+ 
+
+2.1.17.	Review the Buyer Name, Address, City, State and Zip, also email, fax and contact if available 
+ Validation: 
+•	If SPS Buyer Details matches with Title Request Form, proceed with next processing steps
+•	If SPS Buyer Details mismatch with Title Request Form, due to below, update the SPS Buyer details as per Title Request Form, keeping the format the same as Title Request form
+	Typographical errors
+	Name variations (e.g., correction of middle name, spelling corrections)
+•	If SPS Buyer Details mismatches with Title Request Form, due to below, send clarification to Title Update team over email and it’s a hard stop for Purchase-Full Set Requests
+	Additional borrower names
+	New borrower additions
+	Removal of borrowers
+ 
+
+ 
+ 
+ 
+
+
+
+
+
+
+
+
+2.1.18.	Navigate back to Order Contacts screen and click on the Lender
+
+ 
+
+
+2.1.19.	Review the Lender Name, Address, City/State/Zip, Reference #, Proposed Insured Clause and Lender Contacts
+ 
+Scenario 1 –
+a)	Is SPS Lender Information along with Reference # present?
+Validation-
+•	If SPS Lender Information matches Title Request Lender Information, proceed with next document processing steps
+•	If SPS Lender Information mismatches Title Request Lender Information, consider Title Request as source of truth, update and replace the SPS field details and Reference# (Loan #)
+Scenario 2 –
+a)	Is SPS Lender Information blank?
+Validation-
+•	If SPS Lender Information is blank, update the SPS field details with Lender Information data from Title Request Form. Search for the Lender via the SPS Lookup Code utilizing either the Lender Name, Address or Zip
+•	If Lender Details gets auto-populated via Lookup Search results, again validate all the details with the Title-Request form and add, modify or delete anything missing
+•	If Lender Name doesn’t show up in Lookup search results, manually add the Lender details by copying and pasting from the Title Request form, keeping the format the same as Title Request form. Add ‘One’ in the lender lookup field
+
+  
+
+•	Remove the extra space or symbols from the Proposed Insured Field when auto-populated
+  
+
+•	Add the Reference # if missing from SPS Lender screen. Copy the ‘Lender Loan Number’ from Title Form and add it as Reference# in SPS
+ 
+ 
+
+
+2.1.20.	Scroll down below to ‘People’ section in SPS Lender to add Lender Contacts
+•	Navigate back to RMB mailbox, Check whether the lender email sender's email domain matches the lender institution's email domain. Identify this by checking the email domain of the sender, it should match with Lender email domain. For example : 
+Example:
+	Lender Institute – Rate
+	Lender Email Domain – xx.yyy@rate.com
+	Sender Email – mark.rosenberg@rate.com
+	If the sender's email domain matches the Lender Institution's domain, review the sender's email signature and capture the available contact information.
+	Navigate to People section in SPS and update the applicable fields using the information extracted from the email signature
+	SPS Fields to be updated, if data is available :
+	Name: First, Last 
+	Title: Designation
+	Address, City/State/Zip : Address
+	Phone: Contact number
+	Fax: Fax
+	Cell: Additional Contact Number
+	NMLS #: MLS number
+	License #: State License Number
+	Gender: Male, Female
+ 
+
+ 
+
+	If the sender's email signature does not contain any additional contact details, only the sender's Name and Email Address need to be added in SPS. No other field updates are required.
+	If the email is received from an Attorney, no updates are required
+
+•	Navigate back to Email Request and check if any Lender Contacts are available in email body, CC, trail email, Title Request form/Secure Attachment PDF, if available then add their details to SPS
+ 
+
+ 
+
+2.1.21.	Go to ‘Escrow Purchase’ section of SPS and click on ‘CDF Pg 1-Closing Info/Proj Pymts’
+
+ 
+
+
+2.1.22.	Review displayed Sales Price, Loan Amount, Loan ID#. The field in this page gets auto-populated based on the details present in Order Entry and Order Contact screen. If any of these fields like Sales Price, Loan Amount or Loan ID# missing data, add it considering the Title Request form as the source of truth.
+
+ 
+
+2.1.23.	Navigate to the Policy Preparation → Commitment – Schedule A section and validate the Loan Policy, Owner Policy, Proposed Insured details, and Borrower information. Ensure all information is accurate, as the details maintained in this section are used to generate the ALTA Commitment
+ 
+
+
+2.1.24.	Review the Policies to be Issued and Proposed Insured fields.
+Validation: 
+•	Is the auto-populated Buyer Name displaying correctly as per Title Request form? If not, update it in Order Contacts screen considering Title Request form as source of truth
+
+   
+
+
+•	Is the auto-populated Lender Proposed Insured Clause displaying correctly? If not, update is as per the Title Request form and keep the format as per the standard Proposed Insured Naming Convention. For ALTA Commitment the Proposed Insured format is: Lender Name Proposed Insured Clause
+
+  
+
+
+ 
+
+
+2.1.25.	Save the file by clicking on ‘Save’ button at the menu bar
+
+B.	CPL Generation Steps
+2.1.26.	Navigate again to Order Contacts screen and check the Settlement Agent details – Name, Address and make a note
+ 
+
+2.1.27.	Click on 360 in SPS menu and select ‘FNF-agentTRAX’ under Underwriter Services. AgentTRAX instance launches from the SPS integration for the said Order. 
+
+ 
+2.1.28.	Select the Settlement Agent from the displayed list under Company/Underwriter Selection, based on the SPS’s Settlement Agent, and click Next.
+
+Validation: 
+•	The Name and Address of the Settlement Agent should be an exact match between SPS and agentTRAX
+	If the SPS Settlement Agent address contains a Suite Number, Unit Number, Floor Number, or other location identifier, and in AgentTRAX if only one matching address is available, select that address. 
+	If in AgentTRAX, multiple matching addresses are available, select the Settlement Agent address that exactly matches the SPS address based on the Suite Number, Unit Number, Floor Number, or other location-specific details
+ 
+
+2.1.29.	Click on 360 in SPS menu and select ‘FNF-agentTRAX’ under Underwriter Services. AgentTRAX instance launches from the SPS integration for the said Order. In Title Services screen, click on ‘Add Product’, and click on ‘Closing Protection Letter: Create a new CPL’ from the Available Product screen
+ 
+
+ 
+
+
+
+
+2.1.30.	In Letter Selection screen, ensure that Type is ‘Standard CPL’, under Covered ‘Lender’ is marked in the checkbox and click on Next. 
+For CT IL process, only Lender CPL is generated.
+ 
+
+2.1.31.	In CPL Information screen, validate below:
+Validation- 
+•	If agentTRAX Lender Name, Address, City/State/Zip, Loan Number matches with Title Request form Lender Information, proceed with next processing steps
+•	If agentTRAX Lender Name, Address, City/State/Zip, Loan Number mismatches with Title Request form Lender Information, update and replace with the Title Request form’s Lender details
+ 
+
+2.1.32.	Post validation, remove any content present in the agentTRAX ‘Lender Attention’ field and click on Submit.
+ 
+
+2.1.33.	In Review Closing Protection Letter(s) screen, the File transferred status is 100%, click on Accept. 
+This step indicated that the CPL document is generated and transferred to SmartView under ‘Website Castle Connect’ folder for the said Order.
+ 
+
+2.1.34.	Login to SmartView and open the said Order Number. Click on ‘smartDOCS’, select ‘Website Castle Connect’ folder and validate if CPL document is generated or not.
+ 
+
+C.	ALTA Commitment, Closing Disclosure, Wire Instruction and Invoice (Initial Fee Quote) Generation Process Steps
+2.1.35.	Go back to SPS, under Order menu click on ‘Documents’ to distribute ALTA Commitment, Closing Disclosure, Wire Instruction and Invoices document. 
+Under Document Selection:
+•	From ‘Invoice’ folder, Select ‘Initial Fee Quote’
+•	From ‘Closing’ folder, select ‘Closing Disclosure Form (CDF)’ from the ‘Resale with Loan’ sub-folder
+•	From ‘Title’ folder, Select ‘ALTA Commitment 2021 with Privacy Notice (IL)’ from the ‘Commitment’ sub-folder
+•	From ‘Accounting’ folder Select ‘WireSafe Fraud Alert (Lender only)’
+These documents will move to ‘Selected ReadyDocs’ section, then click on ‘Distribute’
+ 
+
+2.1.36.	For ALTA Commitment document, click on Preview and validate if the document is displaying below message:
+“This commitment is not complete. Please complete effective date”. In such scenarios, there is no need to distribute the ALTA Commitment and Tax Bill. Also, the team will add following statement in the body of the SmartView email during distribution of other documents: "The ALTA Commitment and Tax Bill will be sent once they are completed."
+Additionally, Ops team will update the following requested tasks as:
+•	L Prelim Docs as Requested
+ 
+ 
+2.1.37.	Else, In Document Distribution screen, click on ‘Distribute’. Click OK to field prompts with default selection, and the status for each document will turn green
+ 
+
+Click OK to field prompts for Initial Fee Quote and Closing Disclosure document with default selection and post this the status for each document will turn green.
+ 
+
+ 
+
+ 
+2.1.38.	This will launch a ‘Publish to Order’ dialog box, click on OK.
+ 
+
+2.1.39.	Another dialog box launches ‘smartview Document Post’, here update the smartview folders for each of the document to below and click on OK.
+•	Initial Fee Quote: Website Castle Connect
+•	Closing Disclosure Form (CDF): Title Documents > Prelim and Commitments
+•	ALTA Commitment: Website Castle Connect
+•	WireSafe Fraud Alert: Accounting
+
+This step will publish the document to SmartView from SPS integration.
+
+ 
+
+2.1.40.	Save the file by clicking on Save button
+
+D.	SmartView Tax Bill Validation, E&O Upload and All Document Distribution Process Steps
+
+2.1.41.	Again, go back to SmartView, click on ‘smartDOCS’, and select the respective folders to validate if the documents from SPS are published and present or not
+
+2.1.42.	E&O Document: Drag and drop the ‘2026 E&O’ document to ‘Website Castle Connect’ folder in SmartView from local. E&O is a static document, shared by onshore team with Ops team and get renewed yearly for CT IL process. This same document needs to be used for all orders, whenever E&O document is requested. Refer 4.5 E&O Document to access the latest E&O document used by Operations
+
+ 
+
+ 
+
+ 
+
+2.1.43.	Tax Bill: Go to ‘Accounting’ folder, click on “Preliminary Figures’ folder and check if Tax Bill document is present. The Tax Bill document will usually be prepared by ‘CC Prep’ team and uploaded to SmartView.
+
+Validations- 
+•	If Tax Bill is already present in SmartView:
+
+	Does Tax Bill file name state that both the installments are paid, if yes, consider this document for distribution and proceed with next processing steps
+	Does Tax Bill file name state that both or either one of the installments is Payable, Delinquent or Sold? If yes, proceed to ‘County Tax’ websites or NETR Online based on the order county for Tax Bill generation
+
+ 
+
+•	If Tax Bill is not present in SmartView, then proceed to specific county website or NETR Online based on the order county for Tax Bill generation. Upload the newly generated Tax Bill with proper naming convention to SmartView
+
+
+2.1.44.	Now select all the newly generated 7 documents and Click on Email-Fax option to distribute all the documents to Lender Contacts or Attorney depending on the request
+ 
+
+2.1.45.	In Email-Fax screen, select the Template ‘MLR’ for CT IL. The email body gets populated, copy the text to notepad/blank email/word document, then navigate back to SmartView and select Template as ‘O-CC- Lender Distribution’, this will populate the ‘To’ field with lender contacts:
+
+ 
+
+ 
+
+ 
+
+
+ 
+
+ 
+
+
+
+2.1.46.	Add ‘Signature’ as per the email address of SPS Settlement Agent. To add the desired signature, the SmartView profile needs to be configured accordingly. Refer 4.3 CT IL Signature Details for the eligible signatures
+
+ 
+
+ 
+
+
+2.1.47.	Update the ‘From’ email-id based on the Settlement Agent email ID present in SPS domain.
+
+ 
+
+
+2.1.48.	In the email body, copy the MLR template data from notepad/word document/ blank email, then insert the content based on the pre-defined templates from the local Word document. The template depends on kind of request and whether the Order has a Settlement Date available.
+
+ 
+
+
+ 
+
+
+2.1.49.	Once the Template, Signature, To, From and Email Body has the right content, click on Send. The documents will be distributed to the desired parties
+
+2.1.50.	Navigate back to Outlook and add the ‘Mark Complete’ flag to the email request. Drag and drop the email, and its attachments in SmartView.
+	Email: Transmittals folder
+	Email Attachment: Title Request in Open Order folder, Contract in Website Castle Connect folder
+	For uploaded Email, change the Document Type to ‘Email/Correspondence - Offshore’
+
+
+E.	SPS Task Status Update & Process Closure
+
+2.1.51.	Navigate back to SPS, and then ‘Requested Tasks’ under Order menu. Select the Task ‘L Title Requirements Received’ and update the status to ‘Received’. 
+ 
+
+Then Select the ‘L Prelim Docs’ task and update the status to ‘Received’. When a request has CD and Initial Fee Quotes, we make this task as Received.
+ 
+
+The field ‘Assigned to’ is updated to the Ops team member’s name.
+
+ 
+
+2.1.52.	Save the Order and close the Order screen. This marks the closure of the Purchase CT IL Lombard CPL & Wire Instruction process for Residential transaction type
+2.2	Full Set Refinance and Residential: Process Steps and Validation
+
+2.2.1	Navigate to Outlook RMB, under ‘Full Set Requests’ folder, refinance email request is present, the Ops team member will assign it to themselves. The Email subject or the email body will mention that it is a Refinance request
+
+ 
+
+2.2.2	In this scenario, the request details are present in email body, and the Ops team has to check the complete email chain to locate the information required to process this request. 
+Also, the Email subject or the body will have ‘RE’, New Refi’, ‘Refinance’ mentioned as an identifier.
+As this is a Refinance file, there will no Sales Price.
+
+ 
+
+2.2.3	Refer Sub-section 2.1.6 to 2.1.8 for SmartView Distribution Tracking steps and validation
+2.2.4	Refer sub-section  2.1.9 to 2.1.13  for SPL Login, SPS Alert and Order Entry landing steps and Property Adress validation
+2.2.5	Validate the SPS ‘Principal Amount of Loan’ with email ‘Loan Amount’. The steps and validations scenario here are same as 2.1.15
+
+    
+
+2.2.6	Navigate to Order Contacts screen and click on Buyer/Borrower, here the steps and Validation scenarios are same as 2.1.16 and 2.1.17
+
+    
+
+If Buyer Address is not present, then always check the ‘Same as’ box of Current address field.
+
+
+ 
+
+2.2.7	Now move to ‘Lender’ screen under ‘Order Contacts’. The steps and validation scenarios are same as 2.1.18 to 2.1.19 
+
+  
+
+The Proposed Insured Clause format must be as the format present in AgentTRAX.
+ 
+2.2.8	Go to ‘Escrow Purchase’ section of SPS and click on ‘CDF Pg 1-Closing Info/Proj Pymts’. The steps and Validation are same as 2.1.21 to 2.1.22 for Loan Amount, Lender and Loan ID#.
+
+ 
+
+2.2.9	Navigate to the Policy Preparation → Commitment – Schedule A section and validate the Loan Policy, Proposed Insured details. Ensure all information is accurate, as the details maintained in this section are used to generate the ALTA Commitment. For Refinance there will be no Owner Policy in Commitment-Schedule A. The steps and validation are same as 2.1.23 to 2.1.24
+
+ 
+
+2.2.10	Click on Save to save the changes made to the Order 
+
+2.2.11	Refer section CPL Generation Steps to generate the ‘Lender CPL’ via SPS 360-AgentTRAX and publish it to SmartView
+2.2.12	Refer section ALTA Commitment, Closing Disclosure, Wire Instruction and Invoice (Initial Fee Quote) Generation Process Steps to generate the ALTA Commitment, Wire Instruction documents and publish them to SmartView
+
+A.	Borrower Closing Disclosure and Corporate Invoice Generation Process Steps
+
+2.2.13	Navigate to ‘Documents’ to generate and publish ‘Borrower Closing Disclosure’ and ‘Corporate Invoice
+
+•	Under Document Selection:
+	From ‘Invoice’ folder, select ‘Corporate Invoice’
+	From ‘Closing’ folder, select ‘Borrower Closing Disclosure Form (CDF)’ from the ‘Resale with Loan’ sub-folder
+
+
+ 
+ 
+These documents will move to ‘Selected ReadyDocs’ section, then click on ‘Distribute’
+ 
+
+2.2.14	 The next steps remain the same as 2.1.35 to  2.1.38.
+SmartView folders for:
+•	Corporate Invoice: Website Castle Connect
+•	Borrower Closing Disclosure Form (CDF): Title Documents > Prelim and Commitments
+
+ 
+2.2.15	Login to SmartView for the Tax Bill validation & generation, E&O document upload and all documents distribution. Refer steps and validation present in SmartView Tax Bill Validation, E&O Upload and All Document Distribution Process Steps
+
+2.2.16	Once all the documents are distributed from SmartView, navigate back to SPS to update the requested tasks. Refer all the steps present in SPS Task Status Update & Process Closure to conclude the Refinance request.
+
+3	Proposed To-Be Process
+The proposed solution will automate the processing of CT IL Lombard Full Set requests from receipt of the request via email through information extraction, order validation, Operations review, SPS updates, document generation, document distribution and process completion.
+The solution will use a combination of AI-based information extraction, business-rule validation, system integrations, RPA Automation, UI automation and Human-in-the-Loop review. The automation will coordinate the activities across the Resource Mailbox, SPS, SmartView and SPS 360-AgentTRAX while involving Operations where business review, clarification or manual action is required.
+ 
+
+A.	Request Intake & Information Extraction
+
+Step No.	Process Step	Detailed To-Be Activity
+A.1	Monitor RMB	Email automation will monitor the CT IL Lombard RMB and retrieve incoming email requests for automated analysis and classification.
+A.2	Identify & Classify Eligible Request	Automation will analyze the incoming email and applicable attachments to identify and classify Residential Full Set – Purchase and Refinance requests based on the approved business rules and request patterns.
+A.3	Validate Phase 1 Eligibility	Automation will validate the identified request against the defined Phase 1 eligibility and exclusion rules, including excluded order/request types and out-of-scope document requirements. Only eligible Residential Full Set – Purchase and Refinance requests will proceed for further automated processing.
+A.4	Check Duplicate/Updated Email	Automation will validate whether the request is a duplicate or an updated email for an existing Order based on the defined business rules. Duplicate requests with no new or changed information will be excluded from further processing, while applicable updated requests will be handled as per the defined business rules
+A.5	Move Eligible Request to Automation Folder	Automation will move requests successfully classified and validated as eligible Phase 1 requests to the designated Automation folder, which will trigger downstream automated processing.
+A.6	Monitor Automation Folder	Email automation will monitor the designated Automation folder and retrieve new requests received for automated processing.
+A.7	Retrieve Email Information	Email Intelligence will retrieve the applicable email information, including sender/recipient details, subject, email body, attachments and relevant email conversation history.
+A.8	Process Attachments	Where attachments are available, the applicable extraction process will process the attachments and make their content available for business-information extraction.
+A.9	Extract Business Information	The Intake-Agentic solution will extract the required business information, including Order Number, Request Type, Transaction Type, Requested Documents, Buyer/Borrower details, Property details, Lender information, Email Sender Details, Loan information and other applicable processing instructions.
+A.10	Identify Related / Updated Request	The solution will determine whether the request is related to another request for the same Order based on the configured logic. Where an updated request containing new or changed information is received for an Order already under automation, the solution will correlate and handle the updated request accordingly.
+A.11	Consolidate Extracted Information	Information extracted from the email, attachments and applicable related or updated request information will be consolidated into a single set of business information for Operations validation.
+A.12	Send to HITL	The consolidated AI-extracted information will be sent to the Human-in-the-Loop (HITL) Web UI for Operations review before it is used for downstream SPS or SmartView processing.
+
+B.	Operations Review – AI Extracted Information (HITL)
+Step No.	Process Step	Detailed To-Be Activity
+B.1	Create HITL Review Task	Once AI-based information extraction is completed, the automation will create a Human-in-the-Loop task for Operations before the extracted information is used for downstream SPS or SmartView processing.
+B.2	Present AI-Extracted Information	The HITL-Web UI will display the business information extracted from the lender email and attachments, including Order Number, Request Type, Transaction Type, Requested Documents, Buyer/Borrower details, Lender information, Email Sender information, Loan information and other applicable processing instructions.
+B.3	Validate Extracted Information	Operations will review the AI-extracted information against the lender request/email and applicable attachments to confirm that the extracted values are accurate.
+B.4	Correct Extracted Information	If any AI-extracted value is incorrect, Operations will modify the applicable information directly in the HITL Web UI before approving the request.
+B.5	Approve Extracted Information	Once the extracted information is confirmed/corrected, Operations will approve the request. The approved values will become the source information for subsequent automated validations and processing.
+B.6	Reject Automated Processing	If Operations identifies incorrect, conflicting, unsupported or out-of-scope information that cannot proceed through the configured Phase 1 workflow, Operations may reject the request from automated processing. The Order will then be routed for manual processing.
+B.7	Record User Changes	The solution will capture the original AI-extracted values and any corrections made by Operations, along with the applicable user/action details, to support auditability and AI extraction-accuracy measurement.
+B.8	Continuing Automated Processing	Upon approval of the AI-extracted information, the validated information will be returned to the Agentic Orchestrator, and the downstream automated processing will continue.
+
+C.	Initial SmartView & Distribution Tracking Validation
+
+Step No.	Process Step	Detailed To-Be Activity
+C.1	Initiate SmartView Validation	Following Operations approval of the AI-extracted information, the Agentic Orchestrator will initiate SmartView validation using the validated Order Number and requested document list.
+C.2	Access SmartView Order	SmartView UI Automation will access SmartView and search for the applicable Order using the validated Order Number.
+C.3	Navigate to Distribution Tracking	The automation will navigate to Actions → Distribution Tracking to review the previous distribution history for the requested documents.
+C.4	Validate Requested Documents	The automation will compare the lender-requested document list against Distribution Tracking to determine which requested documents, if any, have already been distributed.
+C.5	Complete Distribution	If all requested documents have already been distributed, the request will be categorized as Complete Distribution, and the list of previously distributed documents will be captured.
+C.6	Partial Distribution	If some requested documents have already been distributed, the request will be categorized as Partial Distribution, and the automation will identify the remaining documents requiring generation and/or distribution.
+C.7	No Distribution	If none of the requested documents have previously been distributed, the request will be categorized as Non-Distributed, and the complete requested document set will be identified for further processing.
+C.8	Return Distribution Status	SmartView UI Automation will return the Distribution Tracking status and applicable document list to the Agentic Orchestrator.
+C.9	Determine Further Processing	Based on the Distribution Tracking result, the automation will determine which documents require further generation and/or distribution, thereby avoiding unnecessary regeneration or redistribution of previously completed documents.
+C.10	Complete Previously Distributed Request	Where the complete requested document package has already been distributed and no further processing is required, the automation will proceed to the applicable process-completion activities without regenerating or redistributing the documents.
+C.11	Check Tax Bill Availability	For requests requiring a Tax Bill, the automation will check SmartView to determine whether an existing Tax Bill is available for the Order.
+C.12	Validate Existing Tax Bill Status	If a Tax Bill is available, the automation will validate the installment statuses from the Tax Bill file name. If both installments are “Paid,” the existing Tax Bill will be considered valid and used for subsequent distribution. If either installment has a status other than “Paid,” a new Tax Bill will be generated from the applicable County Tax website.
+C.13	Determine Tax Bill Generation Requirement	If no Tax Bill is available in SmartView, the automation will proceed with generating a new Tax Bill from the applicable County Tax website.
+C.14	Identify County & Tax Website	For Tax Bills requiring generation, the automation will identify the applicable property county and corresponding in-scope County Tax website and search criteria.
+C.15	Search County Tax Website	UI Automation will access the applicable County Tax website and search using the APN or Property Address, based on the defined county-specific business rules.
+C.16	Validate & Download Tax Bill	The automation will retrieve and download the current-year Tax Bill in PDF format from the applicable County Tax website. Validate Delinquent and Sold Tax status and download the related Tax Bills. If Tax Amount is $0, validate against latest ALTA Commitment, for non-billed or exemption status and make updates accordingly
+C.17	Rename Tax Bill	The downloaded current year Tax Bill will be renamed as ‘Tax Bill [Year] 1st [Installment Status] and 2nd [Installment Status]’ using the applicable installment statuses.
+C.18	Upload Tax Bill to SmartView	The renamed Tax Bill will be uploaded to the Accounting > Preliminary Figures folder in SmartView for subsequent processing and distribution. Also, the related Delinquent and Sold Tax Bill will also be uploaded to SmartView.
+
+D.	SPS Order Retrieval & Automated Business Validation
+
+Step No.	Process Step	Detailed To-Be Activity
+D.1	Initiate SPS Order Retrieval	For requests requiring further processing, the Agentic Orchestrator will initiate the SPS Order retrieval activity using the operations-approved Order Number.
+D.2	Retrieve SPS Order	The SPS Read API will retrieve the corresponding Order using the applicable configured SPS profile and instance information.
+D.3	Retrieve SPS Order Status	The SPS Read API will retrieve the SPS Order Status, and automation will continue only for ‘In-process’ status.
+D.4	Retrieve SPS Alerts	The automation will retrieve the applicable SPS Alert in Order Note through the SPS API, including alerts/instructions configured to be displayed when the Order is opened.
+D.5	Validate SPS Alert / Instruction	Where an Alert is identified, the automation will evaluate the alert against the operations-approved Alert scenarios and corresponding business actions.
+D.6	Apply Alert Business Rule	
+Where the Alert is a known scenario, automation will follow the configured business instruction, such as stopping further automated processing
+
+D.7	Handle Unknown / Stop Alert	If the Alert is not covered by an approved business rule, automation will stop further processing, notify Operations and route the Order for manual processing.
+D.8	Retrieve Order Information	The automation will retrieve the applicable SPS information required for processing, including Property, Buyer/Borrower, Lender, Loan, Sales Price, Proposed Insured, Settlement Agent and other applicable Order details.
+D.9	Consolidate Validation Inputs	Where the Order is eligible to continue, the retrieved SPS Order information will be consolidated with the Operations-approved information extracted from the lender email and attachments for automated business validation.
+D.10	Initiate Business Validation	The automated Validation Service will compare the approved lender-request information against the corresponding information available in SPS.
+D.11	Apply Approved Business Rules	The Validation Service will apply the configured CT IL Lombard Purchase/Refinance business rules to determine whether the SPS information is correct or requires an update.
+D.12	Validate Property Address	The automation will validate the applicable Property information against the approved lender-request information. The business rules will be followed as per section 2.1.13 
+D.13	Validate Sales Price	The automation will validate the Sales Price for Purchase transaction based on the approved business rules
+mentioned in section 2.1.14
+D.14	Validate Principal Amount of Loan	The automation will validate applicable Loan Amount. The business rules will be followed as per section 2.1.15
+D.15	Validate Buyer/Borrower Information	The automation will validate the applicable Buyer/Borrower information based on the transaction type and approved business rules
+mentioned in section 2.1.16 to 2.1.17
+D.16	Validate Lender Information	The automation will validate the Lender information and applicable lender details against the approved request information. The business rules will be followed as per section 2.1.18 to 2.1.19
+D.17	Identify Required SPS Updates	Where a difference is identified and the approved business rule defines the required action, the automation will determine the applicable SPS field and value requiring update.
+D.18	Identify Business Exception	Where the information does not meet the configured business rules or cannot be resolved through deterministic logic, the automation will identify the scenario as a Business Exception and notify Operations for further action.
+D.19	Complete Automated Validation	Where all applicable validations are successfully completed, the automation will consolidate the required SPS updates and return the validation outcome to the Agentic Orchestrator for further processing.
+
+E.	SPS Order Updates
+
+Step No.	Process Step	Detailed To-Be Activity
+E.1	Initiate SPS Update	Following successful completion of the automated business validations, the Agentic Orchestrator will initiate the SPS Update API using the validated Order Number and approved update details.
+E.2	Update Applicable SPS Fields	The automation will update only those SPS fields identified as requiring changes based on the approved business rules and Operations-validated source information.
+E.3	Use Approved Values	Where Operations corrected any AI-extracted information during the upfront HITL review, the corrected and approved values will be used for all applicable SPS updates.
+E.4	Update Transaction-Specific Fields	The automation will update the applicable Purchase/Refinance fields, which may include Buyer/Borrower details, Lender information, Loan Number/Loan ID, Proposed Insured and other applicable Order information.
+E.5	Save SPS Updates	The automation will submit and save the applicable changes to the SPS Order.
+E.6	Validate Update Status	The automation will validate whether all required SPS updates have been completed successfully.
+E.7	Successful Update	If all required updates are successful, a success status will be returned to the Agentic Orchestrator and the workflow will proceed to document generation and publishing.
+E.8	Retry Failed Update	If an SPS update fails due to a transient technical issue, the solution will automatically retry the update based on the configured retry mechanism.
+E.9	Handle Update Failure	If the update continues to fail after the configured retries, the failure status and affected Order/activity will be returned to the Agentic Orchestrator.
+E.10	Notify Operations	Operations will be notified that automated SPS processing could not be completed and further action is required.
+E.11	Manual Takeover Option	Where automation cannot continue, Operations will be able to take over the request and complete the remaining activities through the existing manual process to avoid SLA impact.
+
+F.	Document Generation & Publishing
+
+Step No.	Process Step	Detailed To-Be Activity
+F.1	Initiate Document Processing	Following successful SPS updates, the Agentic Orchestrator will initiate the applicable document-generation and publishing activities. Independent document-processing activities will be triggered in parallel where applicable.
+F.2	Determine Documents to Generate	Based on the lender-requested document list and the earlier Distribution Tracking results, the automation will determine which documents require generation. Documents already distributed will not be unnecessarily regenerated.
+F.3	Initiate Lender CPL Generation	The Agentic Orchestrator will invoke the AgentTRAX API service and provide the applicable Lender and Settlement Agent information required for CPL generation.
+F.4	Validate Settlement Agent	The automation will validate the Settlement Agent information available in SPS against the corresponding Settlement Agent information available in AgentTRAX.
+F.5	Handle Settlement Agent Exception	If the Settlement Agent information cannot be validated based on the approved business rules, the scenario will be treated as a business exception and routed to Operations for resolution.
+F.6	Generate Lender CPL	Upon successful validation, AgentTRAX will generate the applicable Lender CPL for the Order.
+F.7	Publish CPL to SmartView	The generated CPL will be published/made available in the applicable SmartView folder, and the processing status will be returned to the Agentic Orchestrator.
+F.8	Initiate SPS Document Processing	In parallel with CPL generation, the Agentic Orchestrator will trigger the RPA Bot to process the other applicable Full Set documents from SPS.
+F.9	Access SPS Order	The RPA Bot will access SPS through the approved environment, search for the applicable Order and navigate to the Documents section.
+F.10	Select Applicable Documents	The RPA Bot will select the required documents based on the Residential Purchase/Refinance document rules and the outstanding document list identified through Distribution Tracking.
+ 
+F.11	Apply Transaction-Specific Document Rules	For Purchase and Refinance requests, the automation will select the applicable document templates based on the approved transaction-specific document requirements.
+F.12	Preview and Validate ALTA Commitment	The RPA Bot will preview the ALTA Commitment and, if the document indicates “This commitment is not complete. Please complete effective date”, automation will not distribute ALTA Commitment and Tax Bill document for the said Order
+F.13	Complete Document Prompts	The RPA Bot will complete the applicable document-generation prompts with default selections in accordance with the approved business rules.
+F.14	Generate Documents	The RPA Bot will generate the applicable Full Set documents from SPS.
+F.15	Select SmartView Folders	The automation will select the designated SmartView folder for each generated document based on the approved document-to-folder mapping.
+F.16	Publish Documents to SmartView	The generated documents will be published from SPS to their respective SmartView folders.
+F.17	Validate Publication	The automation will validate that the applicable documents have been successfully made available in SmartView.
+F.18	Return Processing Status	Upon completion of CPL and other document-processing activities, the respective success/failure statuses will be returned to the Agentic Orchestrator.
+F.19	E&O Upload to SmartView	Upon completion of CPL and other document-processing activities, Orchestrator will trigger background services to upload E&O 2026 document to the required SmartView folder
+F.19	Handle Technical Failure	Where document generation or publication fails due to a technical issue, the configured automated retry mechanism will be executed. If processing continues to fail after retries, Operations will be notified and may take over the remaining processing manually.
+G.	Final Document Distribution
+
+Step No.	Process Step	Detailed To-Be Activity
+G.1	Initiate Package Readiness Check	Once the applicable CPL and Full Set document-generation activities are completed, the Agentic Orchestrator will initiate the final document package readiness check.
+G.2	Validate Document Package	The automation will validate that all applicable mandatory documents required for the current Full Set request are available in SmartView.
+G.3	Package Readiness Decision	If all required documents are available, the package will be marked Ready for Distribution. If any mandatory document is unavailable, final distribution will not proceed and the applicable exception will be routed to Operations.
+G.4	Initiate Final Distribution	Once the document package is confirmed as Ready for Distribution, the Agentic Orchestrator will initiate SmartView UI Automation for final distribution.
+G.5	Access SmartView Order	SmartView UI Automation will login to SmartView and locate the applicable Order using the validated Order Number.
+G.6	Locate Distribution Documents	The automation will locate the applicable documents available in SmartView and identify the documents to be included in the current distribution package.
+G.7	Select Applicable Documents	The automation will select the applicable lender-requested documents, considering the earlier Distribution Tracking results and the documents generated as part of the current request.
+G.8	Initiate Email/Fax Distribution	The automation will navigate to the applicable Email/Fax distribution functionality in SmartView.
+G.9	Select ‘O-CC-Lender Distribution’ Template	The automation will select the configured template used for CT IL Lombard distribution, the ‘To’ field will get auto-populated
+G.10	Select Settlement Agent Signature	Based on the Settlement Agent in SPS, the automation will select the corresponding Settlement Agent-specific Signature Template configured in the SmartView profile being used for automation.
+G.11	Populate Recipients	The automation will populate the applicable From CC information based on the approved recipient information and configured distribution rules.
+G.12	Determine Email Body / Notes	The automation will determine the applicable MLR email-body based on the configured business rules in 4.4 MLR Email Body Template for relevant scheduled/non-scheduled scenarios and will insert the data as per defined MLR template.
+
+Following statement will be inserted in-case of ALTA Commitment not being a complete file-
+"The ALTA Commitment and Tax Bill will be sent once they are completed."
+G.13	Distribute Document Package	The automation will send the complete applicable Full Set document package to the intended recipient(s).
+G.14	Validate Distribution Status	Following submission, the automation will validate whether the document distribution was completed successfully.
+G.15	Successful Distribution	If distribution is successful, the automation will return a Success status to the Agentic Orchestrator and proceed with process-completion activities.
+G.16	Retry Distribution Failure	If distribution fails due to a transient technical issue, the solution will perform the configured automated retry mechanism.
+G.17	Notify Operations on Failure	If distribution continues to fail after the configured retries, the failure status will be returned to the Agentic Orchestrator and Operations will be notified that manual action is required.
+G.18	Manual Takeover	Where automated distribution cannot be completed, Operations will have the option to take over the request and complete the remaining activities through the existing manual process to avoid SLA impact.
+
+H.	Process Completion
+
+Step No.	Process Step	Detailed To-Be Activity
+H.1	Initiate Completion Activities	Following successful final document distribution, the Agentic Orchestrator will initiate the applicable process-completion activities.
+H.2	Upload Original Request Email	The automation will upload the original lender request email to the designated SmartView folder for the corresponding Order.
+a) Email: Transmittals folder
+b) For uploaded Email, change the Document Type to ‘Email/Correspondence - Offshore’
+H.3	Upload Email Attachments	Applicable attachments received with the original lender request will be uploaded to their designated SmartView folder(s).
+a) Email Attachment: Title Request in Open Order folder, Contract in Website Castle Connect folder
+H.4	Update SPS Requested Tasks	The Agentic Orchestrator will invoke the applicable SPS API service to update the Requested Task statuses associated with the completed Full Set processing activities-
+a) L Title Requirements Received
+b) L Prelim Docs
+Following tasks will be updated in-case of ALTA Commitment not being a complete file-
+a)	L Title Requirements Received as Requested with a note stating, "Waiting for Exam."
+b)	L Prelim Docs as Received.
+Below Tasks will be updated to ‘Requested’ status incase of below for current or past year:
+a)	Delinquent Tax Status: Past Due Taxes
+b)	Sold Tax Status: Sold Taxes – EOR Required
+H.5	Validate Task Update	The automation will validate whether the applicable Requested Task status updates have been completed successfully.
+H.6	Handle Task Update Failure	If the Requested Task update fails due to a transient technical issue, the configured automated retry mechanism will be applied. If the activity continues to fail, Operations will be notified for further action.
+H.7	Update Email Processing Status	After successful completion of the applicable processing activities, the automation will update the original lender request email/status to indicate that automated processing has been Completed.
+H.8	Record Final Workflow Status	The automation will record the final processing outcome for the request, including successful completion or any applicable exception/failure status.
+H.9	Complete Automated Workflow	Once the required completion activities are successfully performed, the request will be marked as Completed and the automated workflow will end.
+
+4	Exception Scenarios – Routing to Manual Processing
+Sr.No.	Exception Scenario	Automation Handling	Manual Action
+1	SPS Order Status is not “In-Process”	Automation will validate the SPS Order Status before downstream processing. If the Order Status is anything other than “In-Process” (e.g., Hold, Closed), the Order will be excluded from automated processing.	Operations will review/process the Order as applicable outside the automation workflow.
+2	SPS Alert instructs Automation to Stop / Not Modify Order	Where a known Alert instructs that the Order should not be processed, modified, or documents distributed, automation will follow the configured rule and terminate further automated processing.	Operations will follow the Alert instructions and process the Order manually, as applicable.
+3	Unknown and Unmapped SPS Alert or Order Note	Automation will retrieve SPS Alerts through the SPS API. If an identified Alert is not mapped to an Operations-approved business action, automation will stop.	Operations will review the Alert/instruction and process the Order manually.
+4	Business validation cannot be resolved using approved rules	If Property, Sales Price, Loan Amount, Buyer/Borrower, Lender, Proposed Insured or another applicable validation cannot be resolved through the approved deterministic business rules, automation will stop.	Operations will review the discrepancy and complete processing manually.
+5	Out-of-Scope request identified after automation intake	If the automation identifies the request as Commercial Full Set, CPL/Wire/Prelim, Revision, or any other Phase 1 excluded request type during RMB classification, it will not move the request to the Automation folder for downstream processing.	Operations will process the request manually.
+6	Request rejected during HITL review	If Operations determines that the AI-extracted request cannot be processed through the configured Phase 1 workflow, automation will terminate processing for the Order.	Operations will complete the request through the existing manual process.
+7	Order identified with following suffixes : NR/NC/RL/T/S/JR/ROS/RWI	Automation will not continue processing the Order as these Order types require special/manual handling or clarification.	Operations will follow the applicable existing manual process.
+8	Buyer CPL / Seller CPL requested	Phase 1 automation supports Lender CPL only. If Buyer/Seller CPL is required, automated processing will stop.	Operations will process the complete request manually.
+9	Additional / On-Demand documents requested	If requirements such as Plat Map, Survey Map, Chain of Title, or other Phase 1 excluded additional documents are identified, automation will stop. Such requests should ideally not be moved to the Automation folder.	Operations will process and distribute the complete request manually.
+10	Conflicting or unsupported instructions in multiple or updated emails	Automation can handle multiple/updated requests for the same Order; however, if the instructions conflict or cannot be resolved through configured business rules, automation will stop.	Operations will review all applicable request emails and complete processing manually.
+11	County Tax Website / Tax Bill Generation Failure	If a new Tax Bill is required and the applicable County Tax website is unavailable, slow, returns no matching property, or the Tax Bill cannot be downloaded after configured retries, the automation will stop the Tax Bill generation activity and route it for manual intervention.	Operations will retrieve/generate the applicable Tax Bill manually and complete the required SmartView activity.
+12	Mandatory information missing	If mandatory information required for downstream processing is unavailable and cannot be resolved using the approved rules, automation will raise a business exception.	Operations will obtain/validate the required information and complete the request manually.
+13	Buyer/Borrower change cannot be processed through approved rules	Automation will not make an unsupported Buyer/Borrower change. Buyer corrections applicable to Schedule A must originate through SPS Order Contacts. If the required change cannot be completed through the configured logic, automation will stop.	Operations will make the applicable corrections and continue manually.
+14	Lender cannot be identified using approved Lender Lookup rules	If the required Lender record cannot be identified/resolved using the configured Lender Lookup business rules, automation will not make an assumed selection.	Operations will identify/update the correct Lender and complete processing manually.
+15	Settlement Agent missing in SPS	CPL generation will not proceed where the required Settlement Agent information is unavailable in SPS.	Operations will review the Settlement Agent information and complete processing manually.
+16	Settlement Agent cannot be matched in AgentTRAX	If the Settlement Agent retrieved from SPS cannot be matched to the applicable AgentTRAX record, automation will stop CPL generation.	Operations will resolve the Settlement Agent discrepancy and complete CPL request processing manually.
+17	Mandatory document unavailable / Document package incomplete	Before final distribution, automation will validate that all applicable mandatory documents are available in SmartView. If the package cannot be completed automatically, distribution will not proceed.	Operations will generate the missing document(s) and complete the request manually.
+18	Required Settlement Agent Signature not configured	If the applicable Settlement Agent-specific signature is not available in the SmartView profile used by automation, automated distribution will not proceed.	Operations will complete the distribution manually and the required signature configuration will need to be updated for subsequent requests.
+19	SPS Update failure after retries	Automation will perform configured retries for transient failures. If the SPS update continues to fail after retries are exhausted, automated processing will stop.	Operations will take over and complete the remaining requests manually.
+20	AgentTRAX / CPL Generation technical failure after retries	Applicable automated retries will be performed. Persistent failure will stop automated processing.	Operations will generate/process the CPL and complete the remaining request manually.
+21	RPA Document Processing / Publishing failure after retries	Automation will retry applicable technical failures. If RPA cannot successfully complete document processing/publishing after retries, automation will stop.	Operations will complete the document processing/publishing and remaining activities manually.
+22	SmartView UI Automation / Distribution failure after retries	Automation will perform configured retries. If final document distribution continues to fail, the Order will be routed for manual completion.	Operations will distribute the document package and complete the request manually.
+23	SPS Requested Task / Completion activity fails after retries	If the applicable Requested Task/status update or other completion activity fails after configured retries, automation will notify Operations.	Operations will complete the outstanding task/status updates manually.
+
+5	Appendix
+
+4.1	CT IL Lombard CPL and Wire Instructions As-Is Flow
+
+ 
+
+4.2	 AHT and Volume Confirmation Email from Ops
+
+ 
+
+
+
+
+4.3	CT IL Signature Details
+
+ 
+
+4.4	 MLR Email Body Template
+ 
+4.5	E&O Document 
+
+ 
+
+4.6	Email Samples
+ 
+
+
+
+---End of Document---
+
